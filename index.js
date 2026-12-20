@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import {
   IMAGE_MIMES, MAX_DRAFT_APPEND, MAX_IMAGE_BYTES, MAX_MEMORY_TEXT, MAX_MEMORIES, MAX_NOTE_BODY, MAX_UNDERSTANDING, NOTE_COLORS,
   addDeskMemory, applyOp, archiveDesk, createImage, createNote, createTask, deskById, ensureDesk, estimateNoteHeight, failTask,
-  finishTask, noteById, noteExcerpt, noteTitle, normalizeState, nowIso, objectKind, retryTask, searchDeskMemory,
+  finishTask, noteById, noteExcerpt, noteTitle, normalizeState, nowIso, objectKind, restoreArchivedDesk, retryTask, searchDeskMemory,
   seedState, taskById, updateTaskStep, uid, waitTask,
 } from './lib/store.js'
 
@@ -216,10 +216,14 @@ export function apply(ctx) {
     for (const workspace of list) {
       const title = typeof workspace.title === 'string' ? workspace.title.slice(0, 240) : ''
       const path = typeof workspace.path === 'string' ? workspace.path.slice(0, 4000) : ''
+      const sessionIds = Array.isArray(workspace.sessionIds) ? [...workspace.sessionIds] : []
       const previous = state.workspaceMeta?.[workspace.id]
-      if (!previous || previous.title !== title || previous.path !== path) {
+      const previousIds = Array.isArray(previous?.sessionIds) ? previous.sessionIds : []
+      const sessionsChanged = sessionIds.length !== previousIds.length
+        || sessionIds.some((id, index) => id !== previousIds[index])
+      if (!previous || previous.title !== title || previous.path !== path || sessionsChanged) {
         if (!state.workspaceMeta) state.workspaceMeta = {}
-        state.workspaceMeta[workspace.id] = { title, path }
+        state.workspaceMeta[workspace.id] = { title, path, sessionIds }
         changed = true
       }
     }
@@ -1366,6 +1370,61 @@ export function apply(ctx) {
           return
         }
         sendJson(res, 200, { ok: true })
+        return
+      }
+
+      if (req.method === 'POST' && route === 'archive/restore') {
+        const payload = await readJson(req)
+        const archivedWorkspaceId = String(payload?.workspaceId ?? '')
+        const archived = state.archivedDesks?.[archivedWorkspaceId]
+        if (!archived) {
+          sendJson(res, 400, { ok: false, error: '找不到这张归档的桌子' })
+          return
+        }
+        if (typeof archived.path !== 'string' || archived.path === '') {
+          sendJson(res, 400, { ok: false, error: '这张归档桌没有保存原目录，DSH 无法重新登记工作区' })
+          return
+        }
+        const registry = workspaceRegistry()
+        if (!registry || typeof registry.create !== 'function') {
+          sendJson(res, 400, { ok: false, error: 'DSH 的原生工作区服务当前不可用' })
+          return
+        }
+        let workspace
+        try {
+          workspace = await registry.create(archived.path, archived.title || undefined)
+        } catch (error) {
+          sendJson(res, 400, {
+            ok: false,
+            error: `没能重新登记原目录：${error instanceof Error ? error.message : String(error)}`,
+          })
+          return
+        }
+        let restored
+        try {
+          restored = restoreArchivedDesk(state, archivedWorkspaceId, workspace.id)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) })
+          return
+        }
+        const reattach = { count: 0, skipped: 0 }
+        for (const sessionId of restored.sessionIds) {
+          if (workspace.sessionIds.includes(sessionId)) continue
+          try {
+            await workspace.attachSession(sessionId)
+            reattach.count += 1
+          } catch {
+            reattach.skipped += 1
+          }
+        }
+        writeState()
+        sendJson(res, 200, {
+          ok: true,
+          state: publicState(),
+          workspaceId: workspace.id,
+          reattachedSessions: reattach.count,
+          skippedSessions: reattach.skipped,
+        })
         return
       }
 

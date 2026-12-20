@@ -28,9 +28,30 @@ const workspaces = new Map([
   ['ws-daily', { id: 'ws-daily', title: '日常', path: '/tmp/ws-daily', sessionIds: ['s1', 's2'] }],
   ['ws-product', { id: 'ws-product', title: '产品设计', path: '/tmp/ws-product', sessionIds: ['s-product'] }],
 ])
+let restoredSequence = 0
+function attachMockSession(workspace, sessionId) {
+  if (!workspace.sessionIds.includes(sessionId)) workspace.sessionIds.unshift(sessionId)
+}
+for (const workspace of workspaces.values()) {
+  workspace.attachSession = async function attach(sessionId) { attachMockSession(this, sessionId) }
+}
 const workspaceRegistry = {
   list() { return [...workspaces.values()] },
   get(id) { return workspaces.get(id) },
+  async create(path, title) {
+    const existing = [...workspaces.values()].find((workspace) => workspace.path === path)
+    if (existing) return existing
+    restoredSequence += 1
+    const workspace = {
+      id: `ws-restored-${restoredSequence}`,
+      title: title || path.split('/').pop(),
+      path,
+      sessionIds: [],
+      async attachSession(sessionId) { attachMockSession(this, sessionId) },
+    }
+    workspaces.set(workspace.id, workspace)
+    return workspace
+  },
 }
 const controller = {
   async create(request) {
@@ -348,8 +369,24 @@ assert.ok(afterDelete.json.state.archivedDesks['ws-product'], 'removed workspace
 assert.equal(afterDelete.json.state.archivedDesks['ws-product'].notes.at(-1).body, '只属于产品的材料')
 assert.equal(afterDelete.json.state.activeWorkspaceId, null)
 assert.equal(afterDelete.json.state.workspaceMeta['ws-product'].title, '产品设计')
+assert.ok(afterDelete.json.state.archivedDesks['ws-product'].sessionIds.includes('s-product'), 'archive remembers the last native Session ledger for reattachment')
 assert.equal(promptFor('s-product'), '', 'a Session whose workspace registration is gone no longer gets that desk')
 assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 0)
 
+// 12. "Bring this desk back" re-registers the original directory, moves the desk to the new native id and reattaches its old Sessions.
+const restored = await call('POST', 'archive/restore', { workspaceId: 'ws-product' })
+assert.equal(restored.status, 200, JSON.stringify(restored.json))
+assert.match(restored.json.workspaceId, /^ws-restored-/)
+assert.equal(restored.json.state.archivedDesks['ws-product'], undefined)
+assert.equal(restored.json.state.desks['ws-product'], undefined)
+assert.equal(restored.json.state.desks[restored.json.workspaceId].notes.at(-1).body, '只属于产品的材料')
+assert.equal(restored.json.state.activeWorkspaceId, restored.json.workspaceId)
+assert.equal(restored.json.reattachedSessions, 1)
+assert.equal(restored.json.skippedSessions, 0)
+assert.ok(workspaces.get(restored.json.workspaceId).sessionIds.includes('s-product'), 'old Session returns to the re-created native workspace')
+assert.match(promptFor('s-product'), /只属于产品的材料/)
+assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 17)
+assert.equal((await call('POST', 'archive/restore', { workspaceId: 'ws-product' })).status, 400, 'archive is consumed once')
+
 rmSync(root, { recursive: true, force: true })
-console.log('host smoke passed: workspace-keyed desks, live native membership/title, archived removal, 17 tools, tasks/retry, link + image understanding')
+console.log('host smoke passed: workspace-keyed desks, live native membership/title, archived removal + recovery, 17 tools, tasks/retry, link + image understanding')

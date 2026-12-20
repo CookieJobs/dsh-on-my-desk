@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   STATE_VERSION, applyOp, archiveDesk, createImage, createLink, createNote, deskById, ensureDesk,
   linkHost, normalizeState, noteExcerpt, noteTitle, objectKind, objectSummary, placeNote, seedState,
-  addDeskMemory, createTask, deleteTask, failTask, finishTask, retryTask, searchDeskMemory, taskById,
+  addDeskMemory, createTask, deleteTask, failTask, finishTask, restoreArchivedDesk, retryTask, searchDeskMemory, taskById,
   taskPaperHeight, taskPaperVisible, updateTaskStep, waitTask,
 } from '../lib/store.js'
 
@@ -382,14 +382,45 @@ test('archiving a removed native workspace preserves its desk and clears the act
   applyOp(state, { type: 'remember', text: '全局记忆不受工作区移除影响' })
   const raw = JSON.stringify(state)
   const restored = normalizeState(JSON.parse(raw))
+  restored.workspaceMeta[WS] = { title: '日常工作区', path: '/work/daily', sessionIds: ['s1', 's2'] }
   assert.equal(archiveDesk(restored, WS), true)
   assert.equal(deskById(restored, WS), undefined)
   assert.equal(restored.activeWorkspaceId, null)
   assert.equal(restored.archivedDesks[WS].notes.length, daily.notes.length)
   assert.equal(restored.archivedDesks[WS].workspaceId, WS)
   assert.equal(restored.archivedDesks[WS].tasks.length, daily.tasks.length)
+  assert.equal(restored.archivedDesks[WS].title, '日常工作区')
+  assert.equal(restored.archivedDesks[WS].path, '/work/daily')
+  assert.deepEqual(restored.archivedDesks[WS].sessionIds, ['s1', 's2'])
   assert.equal(restored.memories.length, 1)
   assert.equal(archiveDesk(restored, 'ghost'), false)
   const roundTrip = normalizeState(JSON.parse(JSON.stringify(restored)))
   assert.equal(roundTrip.archivedDesks[WS].notes[0].body, daily.notes[0].body)
+  assert.deepEqual(roundTrip.archivedDesks[WS].sessionIds, ['s1', 's2'])
+})
+
+test('an archived desk can move back onto the replacement native workspace id', () => {
+  const { state, daily } = dailyState()
+  state.workspaceMeta[WS] = { title: '日常工作区', path: '/work/daily', sessionIds: ['s1', 's2'] }
+  archiveDesk(state, WS)
+  const moved = restoreArchivedDesk(state, WS, 'ws-replacement')
+  assert.equal(moved.workspaceId, 'ws-replacement')
+  assert.deepEqual(moved.sessionIds, ['s1', 's2'])
+  assert.equal(state.activeWorkspaceId, 'ws-replacement')
+  assert.equal(state.archivedDesks[WS], undefined)
+  assert.equal(deskById(state, 'ws-replacement').notes.length, daily.notes.length)
+  assert.equal(deskById(state, 'ws-replacement').workspaceId, 'ws-replacement')
+  assert.equal(deskById(state, 'ws-replacement').notes[0].body, daily.notes[0].body)
+})
+
+test('restoring refuses to overwrite a workspace that already has its own desk content', () => {
+  const { state } = dailyState()
+  state.workspaceMeta[WS] = { title: '日常工作区', path: '/work/daily', sessionIds: [] }
+  archiveDesk(state, WS)
+  const existing = ensureDesk(state, 'ws-occupied')
+  createNote(existing, { body: '这个工作区已经有一张有自己的东西的桌' }, 'user')
+  assert.throws(() => restoreArchivedDesk(state, WS, 'ws-occupied'), /已经有自己的桌面内容/)
+  assert.ok(state.archivedDesks[WS])
+  assert.equal(state.desks['ws-occupied'].notes.length, 1)
+  assert.throws(() => restoreArchivedDesk(state, 'missing', 'ws-new'), /找不到/)
 })

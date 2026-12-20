@@ -80,6 +80,14 @@ window.__ModuleLoader__.load({
       'memories.title': '记住的事',
       'memories.empty': '还没有记住的事。对桌上的对话说「记住…」就会出现在这里。',
       'memories.remove': '忘掉这条',
+      'archived.title': '归档的桌 · {n}',
+      'archived.hint': '工作区被移出 DSH 后，它的便签、任务和记忆会留在这里。',
+      'archived.untitled': '已移除的工作区',
+      'archived.meta': '{objects} 件物品 · {tasks} 个任务',
+      'archived.restore': '找回这张桌',
+      'archived.restoring': '正在放回…',
+      'archived.restored': '已把「{title}」和它的桌子找回 DSH',
+      'archived.failed': '没能找回这张桌：{message}',
       'common.close': '关闭',
       'chat.new': '新开一个对话窗口',
       'chat.close': '关闭窗口',
@@ -195,6 +203,14 @@ window.__ModuleLoader__.load({
       'memories.title': 'Remembered',
       'memories.empty': 'Nothing remembered yet. Say “remember…” in a desk conversation and it will appear here.',
       'memories.remove': 'Forget this',
+      'archived.title': 'Archived desks · {n}',
+      'archived.hint': 'When a workspace leaves DSH, its notes, tasks and memory wait here.',
+      'archived.untitled': 'Removed workspace',
+      'archived.meta': '{objects} items · {tasks} tasks',
+      'archived.restore': 'Bring this desk back',
+      'archived.restoring': 'Putting it back…',
+      'archived.restored': 'Brought “{title}” and its desk back to DSH',
+      'archived.failed': 'Could not bring this desk back: {message}',
       'common.close': 'Close',
       'chat.new': 'Open another conversation',
       'chat.close': 'Close window',
@@ -759,6 +775,13 @@ window.__ModuleLoader__.load({
 .omd-memory > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .omd-memory button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 5px; color: #6b6f79; opacity: .55; }
 .omd-memory button:hover, .omd-memory button:focus-visible { background: rgba(60,50,20,.08); opacity: 1; color: #22262f; }
+.omd-archive-item { margin: 5px 8px 9px; padding: 10px 10px 9px; border: 1px solid rgba(44,36,16,.12); border-radius: 10px; background: rgba(255,253,248,.58); }
+.omd-archive-title { font-size: 12.5px; font-weight: 600; line-height: 1.5; color: #2a2e37; overflow-wrap: anywhere; }
+.omd-archive-meta, .omd-archive-path { margin-top: 2px; font-size: 11px; line-height: 1.5; color: #666a73; overflow-wrap: anywhere; }
+.omd-archive-path { color: #747780; }
+.omd-archive-restore { height: 28px; margin-top: 7px; padding: 0 9px; border-radius: 7px; background: rgba(46,87,232,.085); color: #2548cf; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.omd-archive-restore:hover, .omd-archive-restore:focus-visible { background: rgba(46,87,232,.14); color: #1c39ac; }
+.omd-archive-restore:disabled { opacity: .55; }
 .omd-tray-foot { flex: none; padding: 8px 10px 10px; border-top: 1px solid rgba(44,36,16,.07); }
 .omd-tray-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 34px; border-radius: 9px; background: rgba(46,87,232,.08); color: #2549c6; font-size: 13px; font-weight: 550; }
 .omd-tray-new:hover { background: rgba(46,87,232,.14); }
@@ -1756,6 +1779,7 @@ window.__ModuleLoader__.load({
       const [runningBySession, setRunningBySession] = useState({})
       const [trayOpen, setTrayOpen] = useState(false)
       const [retryingTaskId, setRetryingTaskId] = useState(null)
+      const [restoringArchiveId, setRestoringArchiveId] = useState(null)
       const [modal, setModal] = useState(null)
       const [toast, setToast] = useState(null)
       const [focusNoteId, setFocusNoteId] = useState(null)
@@ -2139,6 +2163,26 @@ window.__ModuleLoader__.load({
         }
       }, [retryingTaskId, applyIncoming, openTask, notify])
 
+      const restoreArchived = useCallback(async (archive) => {
+        if (!archive || !archive.workspaceId || restoringArchiveId) return
+        const title = archive.title || tt('archived.untitled')
+        setRestoringArchiveId(archive.workspaceId)
+        try {
+          const result = await api('archive/restore', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ workspaceId: archive.workspaceId }),
+          })
+          applyIncoming(result.state)
+          setTrayOpen(false)
+          notify(tt('archived.restored', { title }))
+        } catch (error) {
+          notify(tt('archived.failed', { message: String((error && error.message) || error) }))
+        } finally {
+          setRestoringArchiveId(null)
+        }
+      }, [restoringArchiveId, applyIncoming, notify])
+
       const openDeliverable = useCallback((noteId) => {
         setFocusNoteId(noteId)
       }, [])
@@ -2235,6 +2279,9 @@ window.__ModuleLoader__.load({
         ? [...desk.memory].sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
         : []
       const shownDeskMemory = deskMemory.slice(0, 8)
+      const archivedDesks = Object.values(data.archivedDesks || {})
+        .filter((entry) => entry && typeof entry.workspaceId === 'string')
+        .sort((a, b) => (Date.parse(b.archivedAt) || 0) - (Date.parse(a.archivedAt) || 0))
       const refsOf = (sessionId) => (desk.refs?.[sessionId] ?? []).map((id) => desk.notes.find((n) => n.id === id)).filter(Boolean)
       const noteCount = desk.notes.filter((note) => objectKind(note) === 'note').length
       const countLabel = noteCount === desk.notes.length
@@ -2478,6 +2525,25 @@ window.__ModuleLoader__.load({
                   ? h('p', { className: 'omd-tray-more' }, tt('deskMemory.more', { n: deskMemory.length - shownDeskMemory.length }))
                   : null,
               ),
+              archivedDesks.length > 0 ? h('section', { className: 'omd-tray-section omd-tray-archived' },
+                h('div', { className: 'omd-tray-heading' }, tt('archived.title', { n: archivedDesks.length })),
+                h('p', { className: 'omd-tray-empty' }, tt('archived.hint')),
+                archivedDesks.map((entry) => h('div', {
+                  key: entry.workspaceId, className: 'omd-archive-item', 'data-archived-workspace': entry.workspaceId,
+                },
+                  h('div', { className: 'omd-archive-title' }, entry.title || tt('archived.untitled')),
+                  h('div', { className: 'omd-archive-meta' }, tt('archived.meta', {
+                    objects: Array.isArray(entry.notes) ? entry.notes.length : 0,
+                    tasks: Array.isArray(entry.tasks) ? entry.tasks.length : 0,
+                  })),
+                  entry.path ? h('div', { className: 'omd-archive-path', title: entry.path }, entry.path) : null,
+                  h('button', {
+                    type: 'button', className: 'omd-archive-restore',
+                    disabled: restoringArchiveId === entry.workspaceId,
+                    onClick: () => { void restoreArchived(entry) },
+                  }, restoringArchiveId === entry.workspaceId ? tt('archived.restoring') : tt('archived.restore')),
+                )),
+              ) : null,
               h('section', { className: 'omd-tray-section' },
                 h('div', { className: 'omd-tray-heading' }, tt('memories.title')),
                 memories.length > 0
