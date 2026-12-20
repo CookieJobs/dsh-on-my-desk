@@ -16,8 +16,12 @@ window.__ModuleLoader__.load({
       'brand.name': '桌上',
       'top.notes': '{n} 张便签',
       'top.objects': '{n} 件物品',
-      'top.newDesk': '新建一张桌子',
-      'top.desks': '桌子',
+      'top.desks': 'DSH 工作区',
+      'workspace.untitled': '未命名工作区',
+      'workspace.default': '默认工作区',
+      'workspaces.emptyTitle': '还没有 DSH 工作区',
+      'workspaces.emptyBody': '先在 DSH 里添加一个工作区。这里会为每个工作区留一张桌子。',
+      'workspaces.loading': '正在找到你的工作区…',
       'dock.chat': '对话',
       'dock.note': '写便签',
       'dock.chatHint': '开始一段新的桌上对话',
@@ -37,7 +41,7 @@ window.__ModuleLoader__.load({
       'chat.dropRef': '已引用《{title}》',
       'chat.refHint': '也可以把便签拖进这个窗口，作为引用。',
       'tasks.label': '任务',
-      'tasks.title': '所有桌子的任务',
+      'tasks.title': '所有工作区的任务',
       'tasks.real': '任务',
       'tasks.conversations': '对话',
       'tasks.empty': '还没有对话。双击桌子空白处，或点下面的「新对话」开始。',
@@ -104,10 +108,6 @@ window.__ModuleLoader__.load({
       'empty.lede': '写一张便签，或者从一句话开始。桌上的对话能看到这里的东西。',
       'empty.chat': '开始对话',
       'empty.note': '写一张便签',
-      'modal.newDesk.title': '新建一张桌子',
-      'modal.newDesk.placeholder': '比如：周末计划',
-      'modal.newDesk.close': '取消',
-      'modal.newDesk.create': '放好',
       'modal.link.title': '放一个链接',
       'modal.link.appTitle': '放一个应用入口',
       'modal.link.name': '名称',
@@ -131,8 +131,12 @@ window.__ModuleLoader__.load({
       'brand.name': 'On my desk',
       'top.notes': '{n} notes',
       'top.objects': '{n} items',
-      'top.newDesk': 'New desk',
-      'top.desks': 'Desks',
+      'top.desks': 'DSH workspaces',
+      'workspace.untitled': 'Untitled workspace',
+      'workspace.default': 'Default workspace',
+      'workspaces.emptyTitle': 'No DSH workspaces yet',
+      'workspaces.emptyBody': 'Add a workspace in DSH first. Every workspace gets a desk here.',
+      'workspaces.loading': 'Finding your workspaces…',
       'dock.chat': 'Chat',
       'dock.note': 'New note',
       'dock.chatHint': 'Start a new desk conversation',
@@ -152,7 +156,7 @@ window.__ModuleLoader__.load({
       'chat.dropRef': 'Referenced “{title}”',
       'chat.refHint': 'You can also drag a note into this window to quote it.',
       'tasks.label': 'Tasks',
-      'tasks.title': 'Tasks on all desks',
+      'tasks.title': 'Tasks across workspaces',
       'tasks.real': 'Tasks',
       'tasks.conversations': 'Conversations',
       'tasks.empty': 'No conversations yet. Double-click an empty spot on the desk, or start a new one below.',
@@ -219,10 +223,6 @@ window.__ModuleLoader__.load({
       'empty.lede': 'Write a note, or start with a sentence. The conversation here can see what is on the desk.',
       'empty.chat': 'Start a conversation',
       'empty.note': 'Write a note',
-      'modal.newDesk.title': 'New desk',
-      'modal.newDesk.placeholder': 'e.g. Weekend plans',
-      'modal.newDesk.close': 'Cancel',
-      'modal.newDesk.create': 'Create',
       'modal.link.title': 'Add a link',
       'modal.link.appTitle': 'Add an app entry',
       'modal.link.name': 'Name',
@@ -609,9 +609,6 @@ window.__ModuleLoader__.load({
 .omd-tab[aria-current="page"]::after { width: 18px; opacity: 1; background: var(--omd-blue); }
 .omd-tab[aria-current="page"]:hover { color: #1a1e27; }
 .omd-tab[aria-current="page"]:hover::after { width: 18px; opacity: 1; background: var(--omd-blue); }
-.omd-add { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin-left: 4px; border-radius: 8px; color: #666a73; transition: background .16s ease, color .16s ease; }
-.omd-add:hover { background: rgba(255,252,245,.62); color: #22262f; }
-.omd-add:active { background: rgba(255,252,245,.9); }
 .omd-topright { display: flex; align-items: center; gap: 0; flex: none; margin-left: auto; padding-left: 16px; }
 .omd-taskbtn { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 10px; border-radius: 8px; color: #585d67; font-size: 12.5px; font-weight: 500; white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
 .omd-taskbtn:hover { background: rgba(255,252,245,.62); color: #232730; }
@@ -925,7 +922,7 @@ window.__ModuleLoader__.load({
 @keyframes omd-pulse { 0%,100% { opacity: .32; } 50% { opacity: 1; } }
 @keyframes omd-skeleton { from { background-position: 100% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .omd-note, .omd-taskpaper, .omd-chatwin, .omd-toast, .omd-shade, .omd-dockbtn, .omd-btn, .omd-tab, .omd-add, .omd-x, .omd-dot, .omd-tray, .omd-tray-new, .omd-taskbtn, .omd-taskrow, .omd-memory button, .omd-taskaction, .omd-taskremove, .omd-taskdeliverable { animation: none; transition: none; }
+  .omd-note, .omd-taskpaper, .omd-chatwin, .omd-toast, .omd-shade, .omd-dockbtn, .omd-btn, .omd-tab, .omd-x, .omd-dot, .omd-tray, .omd-tray-new, .omd-taskbtn, .omd-taskrow, .omd-memory button, .omd-taskaction, .omd-taskremove, .omd-taskdeliverable { animation: none; transition: none; }
   .omd-chatdot.is-live, .omd-taskdot.is-running, .omd-by.is-writing::before, .omd-taskstatus.is-running .omd-taskstatus-dot, .omd-taskstep.is-active .omd-taskstep-mark::after { animation: none; }
   .omd-note:hover, .omd-note.is-live { translate: none; }
   .omd-taskpaper:hover, .omd-taskpaper.is-live { transform: rotate(var(--omd-tilt, 0deg)); }
@@ -1472,40 +1469,6 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // ------------------------------------------------------------- 新建桌子
-
-    function NewDeskDialog({ onCancel, onSubmit }) {
-      const [name, setName] = useState('')
-      useEffect(() => {
-        const onKey = (event) => { if (event.key === 'Escape') onCancel() }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-      }, [onCancel])
-      return h('div', {
-        className: 'omd-ui omd-shade',
-        onMouseDown: (event) => { if (event.target === event.currentTarget) onCancel() },
-      },
-        h('form', {
-          className: 'omd-dialog',
-          role: 'dialog',
-          'aria-modal': 'true',
-          'aria-labelledby': 'omd-newdesk-title',
-          onSubmit: (event) => { event.preventDefault(); const value = name.trim(); if (value) onSubmit(value) },
-        },
-          h('h3', { id: 'omd-newdesk-title' }, tt('modal.newDesk.title')),
-          h('input', {
-            autoFocus: true, value: name, maxLength: 40, placeholder: tt('modal.newDesk.placeholder'),
-            'aria-label': tt('modal.newDesk.title'),
-            onChange: (event) => setName(event.target.value),
-          }),
-          h('div', { className: 'omd-dialog-actions' },
-            h('button', { type: 'button', className: 'omd-btn', onClick: onCancel }, tt('modal.newDesk.close')),
-            h('button', { type: 'submit', className: 'omd-btn omd-btn-primary', disabled: name.trim() === '' }, tt('modal.newDesk.create')),
-          ),
-        ),
-      )
-    }
-
     // -------------------------------------------------------- 链接 / 应用入口
 
     function LinkDialog({ app = false, onCancel, onSubmit }) {
@@ -1779,7 +1742,7 @@ window.__ModuleLoader__.load({
     }
 
     function DeskBoard(props) {
-      const { renderSlot, SessionProvider, sessions, openWorkspace } = props
+      const { renderSlot, SessionProvider, sessions, openWorkspace, workspaces } = props
       const useSessionsHook = props.useSessions
       useLocaleRevision()
       const sessionList = useSessionsHook ? useSessionsHook((state) => state) : null
@@ -1797,6 +1760,7 @@ window.__ModuleLoader__.load({
       const [toast, setToast] = useState(null)
       const [focusNoteId, setFocusNoteId] = useState(null)
       const [box, setBox] = useState({ w: 1120, h: 760 })
+      const [, setWorkspaceRevision] = useState(0)
 
       const stageRef = useRef(null)
       const imageInputRef = useRef(null)
@@ -1811,6 +1775,19 @@ window.__ModuleLoader__.load({
         window.clearTimeout(toastTimerRef.current)
         toastTimerRef.current = window.setTimeout(() => setToast(null), 3400)
       }, [])
+
+      // DSH owns the workspace list. Subscribe to its live projection so tabs
+      // follow add / rename / reorder / delete without a parallel registry.
+      useEffect(() => {
+        const list = workspaces && workspaces.list
+        if (!list || typeof list.subscribe !== 'function') return undefined
+        let active = true
+        const dispose = list.subscribe(() => { if (active) setWorkspaceRevision((value) => value + 1) })
+        return () => {
+          active = false
+          if (typeof dispose === 'function') dispose()
+        }
+      }, [workspaces])
 
       useEffect(() => () => window.clearTimeout(toastTimerRef.current), [])
 
@@ -1873,27 +1850,46 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('keydown', onKey)
       }, [trayOpen])
 
-      const desks = data ? data.desks : []
-      const desk = data ? (desks.find((d) => d.id === data.activeDeskId) || desks[0]) : null
+      const workspaceSnapshot = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+        ? workspaces.list.getSnapshot()
+        : null
+      const nativeWorkspaces = workspaceSnapshot && Array.isArray(workspaceSnapshot.items)
+        ? workspaceSnapshot.items
+        : []
+      const workspacesReady = !workspaceSnapshot || workspaceSnapshot.phase !== 'pending'
+      const slots = data && data.desks && typeof data.desks === 'object' ? data.desks : {}
+      const desks = nativeWorkspaces.map((item) => {
+        const slot = slots[item.workspaceId] || { notes: [], refs: {}, tasks: [], memory: [] }
+        return {
+          ...slot,
+          id: item.workspaceId,
+          workspaceId: item.workspaceId,
+          name: !item.title ? tt('workspace.untitled')
+            : (item.title === 'default-workspace' ? tt('workspace.default') : item.title),
+          path: item.path || '',
+          sessionIds: Array.isArray(item.sessionIds) ? [...item.sessionIds] : [],
+        }
+      })
+      const desk = data ? (desks.find((d) => d.id === data.activeWorkspaceId) || desks[0] || null) : null
       const deskId = desk ? desk.id : null
 
       // Restore the open windows once the first state arrives. A fresh desk stays
       // quiet: conversations open from the dock or the task tray, never forced.
       useEffect(() => {
-        if (!data || windowsHydrated) return
+        if (!data || !workspacesReady || windowsHydrated) return
         let next = windows.filter((w) => {
-          const owner = data.desks.find((d) => d.id === w.deskId)
+          const owner = desks.find((d) => d.id === w.deskId)
           return Boolean(owner && owner.sessionIds.includes(w.sessionId))
         })
         next = settleWindowRects(next, boxRef.current)
         if (next.length > 0) {
           zCounterRef.current = Math.max(zCounterRef.current, ...next.map((w) => Number(w.z) || 0))
-          const mine = next.filter((w) => w.deskId === data.activeDeskId).sort((a, b) => (a.z || 0) - (b.z || 0))
+          const mine = next.filter((w) => w.deskId === desk?.id).sort((a, b) => (a.z || 0) - (b.z || 0))
           if (mine.length > 0) setActiveWindowId(mine[mine.length - 1].sessionId)
         }
         setWindows(next)
         setWindowsHydrated(true)
-      }, [data, windows, windowsHydrated])
+      }, [data, windows, windowsHydrated, workspacesReady])
 
       useEffect(() => {
         if (!windowsHydrated) return
@@ -1939,19 +1935,19 @@ window.__ModuleLoader__.load({
       }, [applyIncoming, notify])
 
       const patchNote = useCallback((noteId, patch) => {
-        if (deskId) void doOp({ type: 'update-note', deskId, noteId, patch })
+        if (deskId) void doOp({ type: 'update-note', workspaceId: deskId, noteId, patch })
       }, [deskId, doOp])
 
       const removeNote = useCallback((noteId) => {
-        if (deskId) void doOp({ type: 'delete-note', deskId, noteId })
+        if (deskId) void doOp({ type: 'delete-note', workspaceId: deskId, noteId })
       }, [deskId, doOp])
 
       const addNote = useCallback(async () => {
         if (!desk) return
         const before = new Set(desk.notes.map((n) => n.id))
-        const state = await doOp({ type: 'create-note', deskId: desk.id, body: '', color: desk.notes.length % COLORS.length })
+        const state = await doOp({ type: 'create-note', workspaceId: desk.id, body: '', color: desk.notes.length % COLORS.length })
         if (!state) return
-        const next = state.desks.find((d) => d.id === desk.id)
+        const next = state.desks[desk.id]
         const added = next ? next.notes.find((n) => !before.has(n.id)) : null
         if (added) setFocusNoteId(added.id)
       }, [desk, doOp])
@@ -2002,11 +1998,10 @@ window.__ModuleLoader__.load({
         if (!desk) return
         try {
           const result = await api('session/new', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ deskId: desk.id }),
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ workspaceId: desk.id }),
           })
           applyIncoming(result.state)
-          const next = result.state.desks.find((d) => d.id === desk.id)
-          if (next && next.activeSessionId) openWindow(next.activeSessionId, desk.id)
+          if (typeof result.sessionId === 'string' && result.sessionId !== '') openWindow(result.sessionId, desk.id)
         } catch (error) {
           notify(tt('error.chat', { message: String((error && error.message) || error) }))
         }
@@ -2021,29 +2016,23 @@ window.__ModuleLoader__.load({
           .filter((sid) => summaries[sid] && !summaries[sid].blank)
           .sort((a, b) => (Number(summaries[b].updatedAt) || 0) - (Number(summaries[a].updatedAt) || 0))
         const target = finished[0]
-          || (desk.activeSessionId && desk.sessionIds.includes(desk.activeSessionId) ? desk.activeSessionId : null)
-          || desk.sessionIds[desk.sessionIds.length - 1]
+          || desk.sessionIds.find((sid) => summaries[sid] && summaries[sid].blank)
+          || desk.sessionIds[0]
           || null
         if (!target) { void newChatWindow(); return }
         openWindow(target, desk.id)
-        if (target !== desk.activeSessionId) void doOp({ type: 'set-active-session', deskId: desk.id, sessionId: target })
-      }, [desk, windows, sessionList, openWindow, newChatWindow, doOp])
+      }, [desk, windows, sessionList, openWindow, newChatWindow])
 
       const changeDesk = useCallback(async (nextDesk) => {
         if (!desk || nextDesk.id === desk.id) return
         setFocusNoteId(null)
         setTrayOpen(false)
-        await doOp({ type: 'set-active-desk', deskId: nextDesk.id })
+        await doOp({ type: 'set-active-workspace', workspaceId: nextDesk.id })
       }, [desk, doOp])
-
-      const submitNewDesk = useCallback(async (name) => {
-        const state = await doOp({ type: 'create-desk', name })
-        if (state) { setModal(null); setFocusNoteId(null) }
-      }, [doOp])
 
       const submitLink = useCallback(async ({ title, url, app }) => {
         if (!desk) return
-        const state = await doOp({ type: 'create-link', deskId: desk.id, title, url, app: Boolean(app) })
+        const state = await doOp({ type: 'create-link', workspaceId: desk.id, title, url, app: Boolean(app) })
         if (state) setModal(null)
       }, [desk, doOp])
 
@@ -2056,7 +2045,7 @@ window.__ModuleLoader__.load({
           const result = await api('image', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ deskId: desk.id, name: file.name || tt('image.untitled'), data: dataUrl, width, height }),
+            body: JSON.stringify({ workspaceId: desk.id, name: file.name || tt('image.untitled'), data: dataUrl, width, height }),
           })
           applyIncoming(result.state)
         } catch (error) {
@@ -2067,13 +2056,13 @@ window.__ModuleLoader__.load({
       const quoteNote = useCallback(async (noteId, sessionId) => {
         if (!desk) return
         const note = desk.notes.find((n) => n.id === noteId)
-        await doOp({ type: 'add-ref', deskId: desk.id, sessionId, noteId })
+        await doOp({ type: 'add-ref', workspaceId: desk.id, sessionId, noteId })
         focusWindow(sessionId)
         notify(tt('chat.dropRef', { title: note ? noteLabel(note, tt('note.untitled')) : '' }))
       }, [desk, doOp, focusWindow, notify])
 
       const removeRef = useCallback((sessionId, noteId) => {
-        if (deskId) void doOp({ type: 'remove-ref', deskId, sessionId, noteId })
+        if (deskId) void doOp({ type: 'remove-ref', workspaceId: deskId, sessionId, noteId })
       }, [deskId, doOp])
 
       const startWindowDrag = useCallback((event, win) => {
@@ -2105,27 +2094,26 @@ window.__ModuleLoader__.load({
       const openTask = useCallback(async (sessionId) => {
         setTrayOpen(false)
         if (!data) return
-        const owner = data.desks.find((d) => d.sessionIds.includes(sessionId))
+        const owner = desks.find((d) => d.sessionIds.includes(sessionId))
         if (!owner) { notify(tt('error.chat', { message: 'session not found' })); return }
-        if (owner.id !== data.activeDeskId) {
-          const state = await doOp({ type: 'set-active-desk', deskId: owner.id })
+        if (owner.id !== deskId) {
+          const state = await doOp({ type: 'set-active-workspace', workspaceId: owner.id })
           if (!state) return
         }
-        if (owner.activeSessionId !== sessionId) void doOp({ type: 'set-active-session', deskId: owner.id, sessionId })
         openWindow(sessionId, owner.id)
-      }, [data, doOp, notify, openWindow])
+      }, [data, desks, deskId, doOp, notify, openWindow])
 
       const moveTaskPaper = useCallback((taskId, x, y) => {
         if (!deskId) return Promise.resolve(null)
-        return doOp({ type: 'move-task-paper', deskId, taskId, x, y })
+        return doOp({ type: 'move-task-paper', workspaceId: deskId, taskId, x, y })
       }, [deskId, doOp])
 
       const hideTaskPaper = useCallback((taskId) => {
-        if (deskId) void doOp({ type: 'hide-task-paper', deskId, taskId })
+        if (deskId) void doOp({ type: 'hide-task-paper', workspaceId: deskId, taskId })
       }, [deskId, doOp])
 
       const removeTask = useCallback((ownerDeskId, taskId) => {
-        if (ownerDeskId) void doOp({ type: 'delete-task', deskId: ownerDeskId, taskId })
+        if (ownerDeskId) void doOp({ type: 'delete-task', workspaceId: ownerDeskId, taskId })
       }, [doOp])
 
       /**
@@ -2139,7 +2127,7 @@ window.__ModuleLoader__.load({
           const result = await api('task/retry', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ deskId: ownerDeskId, taskId: task.id }),
+            body: JSON.stringify({ workspaceId: ownerDeskId, taskId: task.id }),
           })
           applyIncoming(result.state)
           await openTask(task.sessionId)
@@ -2173,6 +2161,25 @@ window.__ModuleLoader__.load({
               h('span', { className: 'omd-skeleton-note c' }),
             ),
             h('span', null, loadError ? tt('error.load', { message: loadError }) : tt('loading')),
+          ),
+        )
+      }
+
+      if (!desk) {
+        return h('div', { className: 'omd-root' },
+          h('style', null, CSS),
+          h('header', { className: 'omd-ui omd-top' },
+            h('div', { className: 'omd-brand' },
+              h(BrandMark, { size: 26 }),
+              h('span', { className: 'omd-brandname' }, tt('brand.name')),
+            ),
+          ),
+          h('main', { className: 'omd-stage' },
+            h('div', { className: 'omd-ui omd-empty', role: 'status' },
+              h('h2', { className: 'omd-empty-title' },
+                tt(!workspacesReady ? 'workspaces.loading' : 'workspaces.emptyTitle')),
+              workspacesReady ? h('p', { className: 'omd-empty-lede' }, tt('workspaces.emptyBody')) : null,
+            ),
           ),
         )
       }
@@ -2307,13 +2314,9 @@ window.__ModuleLoader__.load({
             desks.map((item) => h('button', {
               key: item.id, type: 'button', className: 'omd-tab',
               'aria-current': item.id === desk.id ? 'page' : undefined,
-              title: item.name,
+              title: item.path ? `${item.name}\n${item.path}` : item.name,
               onClick: () => { void changeDesk(item) },
             }, h('span', null, item.name))),
-            h('button', {
-              type: 'button', className: 'omd-add', title: tt('top.newDesk'), 'aria-label': tt('top.newDesk'),
-              onClick: () => setModal({ kind: 'newDesk' }),
-            }, h(PlusIcon, { size: 16 })),
           ),
           h('div', { className: 'omd-topright' },
             h('button', {
@@ -2417,10 +2420,6 @@ window.__ModuleLoader__.load({
             },
           }),
           toast ? h('div', { className: 'omd-ui omd-toast', role: 'status', style: { left: overlayLeft } }, toast) : null,
-          modal && modal.kind === 'newDesk' ? h(NewDeskDialog, {
-            onCancel: () => setModal(null),
-            onSubmit: (name) => { void submitNewDesk(name) },
-          }) : null,
           modal && modal.kind === 'link' ? h(LinkDialog, {
             app: Boolean(modal.app),
             onCancel: () => setModal(null),
@@ -2471,7 +2470,7 @@ window.__ModuleLoader__.load({
                       h('span', null, entry.text),
                       h('button', {
                         type: 'button', title: tt('deskMemory.remove'), 'aria-label': tt('deskMemory.remove'),
-                        onClick: () => { void doOp({ type: 'forget-desk-memory', deskId: desk.id, id: entry.id }) },
+                        onClick: () => { void doOp({ type: 'forget-desk-memory', workspaceId: desk.id, id: entry.id }) },
                       }, h(XIcon, { size: 10 })),
                     ))
                   : h('p', { className: 'omd-tray-empty' }, tt('deskMemory.empty')),
@@ -2506,7 +2505,7 @@ window.__ModuleLoader__.load({
     // ------------------------------------------------------------- 注册
 
     return {
-      inject: ['slots', 'locale', 'sessions'],
+      inject: ['slots', 'locale', 'sessions', 'workspaces'],
       apply(ctx) {
         const service = ctx.locale || ctx.get('locale')
         if (service) {
@@ -2527,6 +2526,7 @@ window.__ModuleLoader__.load({
         }
 
         const sessions = ctx.sessions || ctx.get('sessions')
+        const workspaces = ctx.workspaces
         const openWorkspace = (workspaceId, adopt) => {
           const uiWorkspace = ctx.get('uiWorkspace')
           if (!uiWorkspace || typeof uiWorkspace.openWorkspace !== 'function') return undefined
@@ -2540,7 +2540,7 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: PANEL_ID,
           children: { 'on-my-desk.chat': { kind: 'single', scope: 'session' } },
-          inject: () => ({ sessions, openWorkspace }),
+          inject: () => ({ sessions, openWorkspace, workspaces }),
         }, DeskBoard)), 'on-my-desk: desk panel')
 
         ctx.effect(() => ctx.slots.inject('on-my-desk.chat', () => ctx.slots.register({

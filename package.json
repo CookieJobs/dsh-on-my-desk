@@ -1,8 +1,8 @@
 {
   "name": "dsh-on-my-desk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "A desk for notes, pictures, links, app entries and floating conversations inside DeepSeek Harness — with real tasks, shared desk memory and material understanding.",
+  "description": "Every DSH workspace has a desk for notes, pictures, links, tasks and shared memory — with native workspace identity and real workspace conversations.",
   "license": "MIT",
   "type": "module",
   "exports": {
