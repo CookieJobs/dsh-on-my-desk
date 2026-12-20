@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="omd-icon-bg" x1="10" y1="8" x2="116" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4470fa"/>
+      <stop offset=".52" stop-color="#2e57e8"/>
+      <stop offset="1" stop-color="#1e42c4"/>
+    </linearGradient>
+    <linearGradient id="omd-icon-sheen" x1="18" y1="10" x2="78" y2="86" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="33" fill="url(#omd-icon-bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="33" fill="url(#omd-icon-sheen)"/>
+  <rect x="5" y="5" width="118" height="118" rx="32" fill="none" stroke="#ffffff" stroke-opacity=".16" stroke-width="2"/>
+  <g transform="translate(8.8 9.5) scale(4.6)">
+    <path d="M7.1 17v2.9M16.9 17v2.9" stroke="#fffcf4" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+    <rect x="3.9" y="14.9" width="16.2" height="2.85" rx="1.425" fill="#fffcf4"/>
+    <path d="M12 2.9c.46 2.5 1.28 3.94 2.98 4.93-1.7 1-2.52 2.43-2.98 4.94-.46-2.51-1.28-3.94-2.98-4.94C10.72 6.84 11.54 5.4 12 2.9Z" fill="#ffe08a"/>
+    <path d="M18.15 5.45c.13.68.34 1.07.81 1.34-.47.27-.68.66-.81 1.34-.13-.68-.34-1.07-.81-1.34.47-.27.68-.66.81-1.34Z" fill="#fff3c4" opacity=".8"/>
+  </g>
+</svg>

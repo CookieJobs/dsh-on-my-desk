@@ -1,0 +1,13 @@
+# macOS / editor
+.DS_Store
+
+# dependencies & local runtime
+node_modules/
+.env
+.env.*
+*.log
+
+# local test / packaging artifacts
+coverage/
+*.tgz
+*.tmp

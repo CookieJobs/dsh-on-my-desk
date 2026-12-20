@@ -1,0 +1,5 @@
+# Bundle patch for dsh-on-my-desk.
+# One Host row; the same package also carries the Client module (see exports ./client).
+- insert:
+    - id: on-my-desk
+      name: dsh-on-my-desk

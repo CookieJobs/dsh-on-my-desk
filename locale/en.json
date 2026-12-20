@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "On my desk",
+    "description": "A desk inside the main DSH panel for notes, pictures, links, app entries and real multi-step tasks. The dock puts pictures, links and app entries directly on the bar. Give a desk conversation work that takes several steps: the Agent starts a real Task with progress steps, pauses when it needs your decision, leaves a task paper on the desk, links a deliverable note, and can be retried after a failure or interruption from the cross-desk task panel. Conversations on one desk stay independent while sharing a searchable desk memory; the Agent can view images and read pages with DSH's read_image / web_fetch and record what it understood on the object. State lives in $DSH_HOME/on-my-desk/."
+  }
+}
