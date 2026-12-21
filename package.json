@@ -1,6 +1,6 @@
 {
   "name": "dsh-on-my-desk",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "Every DSH workspace has a desk for notes, pictures, links, tasks and shared memory — with native workspace identity and real workspace conversations.",
   "license": "MIT",
@@ -9,7 +9,7 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.png"
   },
   "files": [
     "index.js",
@@ -17,7 +17,7 @@
     "lib/store.js",
     "cordis.patch.yml",
     "locale/*.json",
-    "icon.svg",
+    "icon.png",
     "README.md",
     "docs",
     "scripts",

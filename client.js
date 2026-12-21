@@ -102,6 +102,16 @@ window.__ModuleLoader__.load({
       'note.agent': 'Agent',
       'note.writing': 'Agent 正在写…',
       'note.draftPlaceholder': '正在起笔…',
+      'handoff.badge': '收工纸',
+      'handoff.request': '收工',
+      'handoff.requesting': '收工中…',
+      'handoff.requestHint': '请这段对话把结果写成一张收工纸，留给下一次',
+      'handoff.requested': '已请这段对话写一张收工纸。写好会在桌上出现。',
+      'handoff.requestFailed': '没能请它收工：{message}',
+      'handoff.resume': '从这张纸接着做',
+      'handoff.resumeHint': '开一段新对话，从「下一步」开始',
+      'handoff.resumed': '已接着这张收工纸开了新对话',
+      'handoff.resumeFailed': '没能接着做：{message}',
       'image.untitled': '图片',
       'image.loading': '正在显影…',
       'image.unavailable': '图片暂时显示不出来',
@@ -225,6 +235,16 @@ window.__ModuleLoader__.load({
       'note.agent': 'Agent',
       'note.writing': 'Agent writing…',
       'note.draftPlaceholder': 'Starting the page…',
+      'handoff.badge': 'Handoff',
+      'handoff.request': 'Wrap up',
+      'handoff.requesting': 'Wrapping up…',
+      'handoff.requestHint': 'Ask this conversation to leave a handoff paper for next time',
+      'handoff.requested': 'Asked this conversation for a handoff paper. It will appear on the desk.',
+      'handoff.requestFailed': 'Could not wrap up: {message}',
+      'handoff.resume': 'Continue from this paper',
+      'handoff.resumeHint': 'Start a new conversation from “Next step”',
+      'handoff.resumed': 'Opened a new conversation from this handoff',
+      'handoff.resumeFailed': 'Could not continue: {message}',
       'image.untitled': 'Image',
       'image.loading': 'Loading image…',
       'image.unavailable': 'The image cannot be shown right now',
@@ -298,7 +318,7 @@ window.__ModuleLoader__.load({
     const SCENE_W = 1120
     const SCENE_H = 760
     const CHAT_WIN_W = 448
-    const COLORS = ['#ffeba2', '#dcf0d8', '#dae9ff', '#ffe2d8', '#fffef8']
+    const COLORS = ['#fff0b8', '#def3e7', '#d7ecff', '#ffe4de', '#fffef8']
     const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
     const MAX_IMAGE_BYTES = 8 * 1024 * 1024
     const OBJECT_KINDS = ['note', 'link', 'app', 'image']
@@ -310,18 +330,18 @@ window.__ModuleLoader__.load({
     /** Mirrors lib/store.js taskPaperHeight so fitDesk and drag bounds know a paper's footprint. */
     function taskPaperHeight(task) {
       const title = String(task?.title ?? '')
-      let h = 30 + 10
-      h += Math.max(22, Math.ceil(title.length / 12) * 22) + 18
+      let h = 2 + 36 + 1 + 13
+      h += Math.max(23, Math.ceil(title.length / 12) * 23) + 5
+      h += 26
       const steps = Array.isArray(task?.steps) ? task.steps : []
-      h += steps.length * 25
-      if (steps.length > 0) h += 6
+      h += steps.length * 25 + (steps.length > 0 ? 2 : 0)
       if (task?.status === 'waiting' && task.waitingQuestion) {
-        h += 10 + Math.min(3, Math.ceil(task.waitingQuestion.length / 17)) * 19 + 22
+        h += 8 + 8 + 9 + 15.5 + 2 + Math.min(3, Math.ceil(task.waitingQuestion.length / 17)) * 19.4
       }
-      if (task?.status === 'done' && task.summary) h += 8 + Math.min(3, Math.ceil(task.summary.length / 21)) * 19
-      if (task?.status === 'failed' && task.error) h += 8 + Math.min(3, Math.ceil(task.error.length / 21)) * 19
-      if (task?.deliverableNoteId) h += 34
-      h += 42
+      if (task?.status === 'done' && task.summary) h += 8 + Math.min(3, Math.ceil(task.summary.length / 21)) * 20
+      if (task?.status === 'failed' && task.error) h += 8 + Math.min(3, Math.ceil(task.error.length / 21)) * 20
+      if (task?.deliverableNoteId) h += 40
+      h += 41
       return Math.round(clamp(h, 150, 480))
     }
 
@@ -390,12 +410,6 @@ window.__ModuleLoader__.load({
       return { scale, offsetX, offsetY, availW }
     }
 
-    function tiltFor(id) {
-      let sum = 0
-      for (let i = 0; i < id.length; i += 1) sum += id.charCodeAt(i) * (i + 3)
-      return (((sum % 9) - 4) * 0.11).toFixed(2)
-    }
-
     async function api(path, init) {
       const response = await fetch(API_BASE + '/' + path, init)
       let data = null
@@ -432,41 +446,68 @@ window.__ModuleLoader__.load({
 
     // ------------------------------------------------------------- 图标
 
-    /**
-     * The 桌上 mark: a cobalt tile holding an ivory desk and one warm spark.
-     * It doubles as the brand tile in the top bar and the sidebar entry.
-     */
-    function brandTileChildren() {
-      // Solid paint only: DSH sets a document base URL, so inline url(#gradient)
-      // references do not resolve inside the app. Depth comes from flat layers.
-      return [
-        h('rect', { key: 'tile', x: '.75', y: '.75', width: '22.5', height: '22.5', rx: '6.4', fill: '#315cee' }),
-        h('path', { key: 'shade', d: 'M23.25 12.5v4.35a6.4 6.4 0 0 1-6.4 6.4H7.15a6.4 6.4 0 0 1-6.4-6.4V12.5Z', fill: '#1e43c8', fillOpacity: '.58' }),
-        h('path', { key: 'gloss', d: 'M3.75 8.9C4.4 5.9 6.95 3.7 10.1 3.25', stroke: '#ffffff', strokeOpacity: '.3', strokeWidth: '.9', strokeLinecap: 'round', fill: 'none' }),
-        h('rect', { key: 'edge', x: '.75', y: '.75', width: '22.5', height: '22.5', rx: '6.4', fill: 'none', stroke: '#ffffff', strokeOpacity: '.17', strokeWidth: '1' }),
-        h('path', { key: 'legs', d: 'M7.1 17v2.9M16.9 17v2.9', stroke: '#fffcf4', strokeWidth: '1.9', strokeLinecap: 'round', fill: 'none' }),
-        h('rect', { key: 'desk', x: '3.9', y: '14.9', width: '16.2', height: '2.85', rx: '1.425', fill: '#fffcf4' }),
-        h('path', {
-          key: 'spark',
-          d: 'M12 2.9c.46 2.5 1.28 3.94 2.98 4.93-1.7 1-2.52 2.43-2.98 4.94-.46-2.51-1.28-3.94-2.98-4.94C10.72 6.84 11.54 5.4 12 2.9Z',
-          fill: '#ffe08a',
-        }),
-      ]
+    // The desktop Desvis app's current default product icon (classic black cat
+    // on a cloud, 47.png). Fetch the real icon.png from the Host API as a blob
+    // and show an object URL, the same reliable path the desk's image cards use.
+    const BRAND_ICON_URL = API_BASE + '/brand-icon'
+    let brandIconObjectUrl = null
+    let brandIconRequest = null
+
+    function useBrandIconUrl() {
+      const [src, setSrc] = useState(brandIconObjectUrl)
+      useEffect(() => {
+        if (brandIconObjectUrl) {
+          setSrc(brandIconObjectUrl)
+          return undefined
+        }
+        let live = true
+        if (brandIconRequest === null) {
+          brandIconRequest = fetch(BRAND_ICON_URL, { cache: 'force-cache' })
+            .then((response) => {
+              if (!response.ok) throw new Error(`HTTP ${response.status}`)
+              return response.blob()
+            })
+            .then((blob) => {
+              brandIconObjectUrl = URL.createObjectURL(blob)
+              return brandIconObjectUrl
+            })
+            .catch(() => {
+              brandIconRequest = null
+              return null
+            })
+        }
+        brandIconRequest.then((value) => {
+          if (live && value) setSrc(value)
+        })
+        return () => { live = false }
+      }, [])
+      return src
     }
 
     function PanelIcon(props) {
       const size = Number(props.size) || 20
-      return h('svg', {
-        width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true,
-        style: { display: 'block', flex: 'none' },
-      }, brandTileChildren())
+      const src = useBrandIconUrl()
+      if (!src) return h('span', {
+        'aria-hidden': true,
+        style: { display: 'block', flex: 'none', width: size, height: size, borderRadius: '23%' },
+      })
+      return h('img', {
+        src, width: size, height: size, alt: '', draggable: false,
+        'aria-hidden': true,
+        style: { display: 'block', flex: 'none', borderRadius: '23%' },
+      })
     }
 
-    function BrandMark({ size = 26 }) {
-      return h('svg', {
-        width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true,
-        className: 'omd-mark',
-      }, brandTileChildren())
+    function BrandMark({ size = 36 }) {
+      const src = useBrandIconUrl()
+      if (!src) return h('span', {
+        className: 'omd-mark', 'aria-hidden': true,
+        style: { width: size, height: size },
+      })
+      return h('img', {
+        src, width: size, height: size, alt: '', draggable: false,
+        'aria-hidden': true, className: 'omd-mark',
+      })
     }
 
     /** One four-point spark, with a smaller echo: the same light as the brand tile. */
@@ -565,33 +606,86 @@ window.__ModuleLoader__.load({
       return h(NoteIcon, { size })
     }
 
+    /** The line desk glyph Desvis puts before every workspace tab. */
+    function DeskIcon({ size = 16 }) {
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      },
+        h('path', { d: 'M3 5h18v14H3zM3 10h18' }),
+      )
+    }
+
+    /**
+     * The dock keeps Desvis's friendly multi-colour line icons while every
+     * other glyph in the desk stays a single-currentColor UI icon.
+     */
+    function DockGlyph({ kind, size = 25 }) {
+      const common = {
+        viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+      }
+      if (kind === 'note') {
+        return h('svg', common,
+          h('g', { transform: 'rotate(-7 12 12)' },
+            h('path', { d: 'M3 2h18v14l-6 6H3z', fill: '#ffe49a' }),
+            h('path', { d: 'M15 22v-6h6', fill: '#fff5ba' }),
+            h('path', { d: 'M7 8h10m-10 4h6' }),
+          ),
+        )
+      }
+      if (kind === 'image') {
+        return h('svg', common,
+          h('g', { transform: 'rotate(6 12 12)' },
+            h('rect', { x: '2', y: '3', width: '20', height: '18', rx: '2', fill: '#d3e8ff' }),
+            h('circle', { cx: '8', cy: '8', r: '2', fill: '#fff4c4' }),
+            h('path', { d: 'M2 18l5-5 4 3 5-7 6 6v6H2z', fill: '#8cd3a4' }),
+          ),
+        )
+      }
+      if (kind === 'link') {
+        const d = 'M9 15l6-6M11 6l2-2a5 5 0 1 1 7 7l-3 3M13 18l-2 2a5 5 0 1 1-7-7l3-3'
+        return h('svg', common,
+          h('path', { d, stroke: '#1872b3', strokeWidth: 3.9 }),
+          h('path', { d, stroke: '#99bfff', strokeWidth: 1.6 }),
+        )
+      }
+      return h('svg', common,
+        h('path', { d: 'M2 4h20v17H2z', fill: '#e6ddff' }),
+        h('path', { d: 'M2 8h20m-16-2h.1M10 17l6-6m-5 0h5v5' }),
+      )
+    }
+
 
     // ------------------------------------------------------------- 样式
 
     const CSS = String.raw`
 .omd-root {
-  --omd-ink: #20242d;
-  --omd-blue: #2e57e8;
-  --omd-paper: #fffdf8;
+  --omd-ink: #222b37;
+  --omd-ink-2: #40556b;
+  --omd-faint: #586b80;
+  --omd-blue: #2176b7;
+  --omd-blue-hover: #185d96;
+  --omd-blue-press: #145486;
+  --omd-paper: #ffffff;
+  --omd-wash: #edf6fe;
+  --omd-border: rgba(53, 85, 121, .125);
+  --omd-hairline: #e6eef6;
+  --omd-lift: 0 1px 3px rgba(36, 77, 117, .063), 0 8px 24px -6px rgba(49, 88, 129, .11), 0 18px 40px -20px rgba(54, 84, 118, .14);
   position: relative; display: flex; flex-direction: column;
   width: 100%; height: 100%; min-height: 0; min-width: 0; overflow: hidden;
-  color: var(--omd-ink); line-height: 1.5;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  color: var(--omd-ink); line-height: 1.55;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   -webkit-font-smoothing: antialiased;
   background:
-    radial-gradient(115% 80% at 6% 0%, #fffdf7 0%, rgba(255,253,247,0) 54%),
-    radial-gradient(90% 80% at 100% 100%, #eae7d9 0%, rgba(234,231,217,0) 70%),
-    linear-gradient(133deg, #f9f6ec 0%, #f5f2e8 50%, #f0ede1 100%);
-}
-.omd-root::after {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(116deg, rgba(255,255,255,0) 15%, rgba(255,255,255,.34) 30%, rgba(255,255,255,0) 45%);
+    radial-gradient(ellipse at 50% 0%, rgba(220, 239, 255, .533) 0%, rgba(220, 239, 255, 0) 75%),
+    linear-gradient(#edf6fe 0%, #f7f9fd 80%);
 }
 .omd-ui, .omd-ui *, .omd-note, .omd-note *, .omd-taskpaper, .omd-taskpaper *, .omd-dialog, .omd-dialog *, .omd-chathead, .omd-chathead *, .omd-chatwin { box-sizing: border-box; }
 .omd-ui {
   position: relative; z-index: 2;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  font-size: 14px; line-height: 1.5; color: var(--omd-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 14px; line-height: 1.55; color: var(--omd-ink);
   -webkit-font-smoothing: antialiased;
 }
 .omd-ui :where(button) { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -602,341 +696,342 @@ window.__ModuleLoader__.load({
 
 /* ---------------------------------------------------------------- top bar */
 
-.omd-top { display: flex; align-items: center; flex: none; min-height: 60px; padding: 12px 24px 8px 22px; }
-.omd-top::after { content: ""; position: absolute; left: 22px; right: 24px; bottom: 1px; height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, rgba(58,43,16,.1), rgba(58,43,16,.045) 48%, rgba(58,43,16,0)); }
-.omd-brand { display: flex; align-items: center; gap: 10px; flex: none; }
-.omd-mark { display: block; flex: none; border-radius: 7px; filter: drop-shadow(0 2px 3px rgba(31,60,190,.24)); }
-.omd-brandname { font-size: 14px; font-weight: 600; letter-spacing: .07em; color: #1f232c; line-height: 1; padding-top: 1px; }
-.omd-rule { flex: none; width: 1px; height: 16px; margin: 0 11px 0 15px;
-  background: linear-gradient(180deg, rgba(40,34,18,0), rgba(40,34,18,.16) 25%, rgba(40,34,18,.16) 75%, rgba(40,34,18,0)); }
-/* Desk tabs are typographic, not boxed buttons: one short stroke of ink marks the
-   desk you are on; hovering another tab draws a quieter warm dash. Nothing
-   around the label gains a border, fill or weight change on hover. */
-.omd-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.omd-top { display: flex; align-items: center; gap: 8px; flex: none; min-height: 72px; padding: 18px 24px; }
+.omd-brand { display: flex; align-items: center; flex: none; margin-right: 10px; }
+.omd-mark { display: block; flex: none; border-radius: 23%; filter: drop-shadow(0 2px 4px rgba(35, 93, 130, .22)); }
+.omd-tabs { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 5px; overflow-x: auto; scrollbar-width: none; }
 .omd-tabs::-webkit-scrollbar { display: none; }
-.omd-tab { position: relative; display: flex; align-items: center; flex: none; max-width: 220px; height: 32px; padding: 0 11px; border-radius: 8px; color: #6a6e77; font-size: 14px; font-weight: 500; letter-spacing: .012em; white-space: nowrap; transition: color .16s ease; }
+.omd-tab { position: relative; display: flex; align-items: center; gap: 8px; flex: none; max-width: 230px; height: 37px; padding: 0 14px; border-radius: 11px; color: #60636b; font-size: 15px; font-weight: 400; letter-spacing: 0; white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
+.omd-tab > svg { flex: none; width: 16px; height: 16px; color: #667c91; }
 .omd-tab > span { overflow: hidden; text-overflow: ellipsis; }
-.omd-tab::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 0; height: 2px; border-radius: 2px; background: var(--omd-blue); opacity: 0; transform: translateX(-50%); transition: width .2s cubic-bezier(.22,.75,.25,1), opacity .15s ease, background-color .16s ease; }
-.omd-tab:hover { color: #252932; }
-.omd-tab:hover::after { width: 12px; opacity: 1; background: rgba(78,63,34,.42); }
-.omd-tab:active { color: #12151c; }
-.omd-tab[aria-current="page"] { color: #1a1e27; font-weight: 600; }
-.omd-tab[aria-current="page"]::after { width: 18px; opacity: 1; background: var(--omd-blue); }
-.omd-tab[aria-current="page"]:hover { color: #1a1e27; }
-.omd-tab[aria-current="page"]:hover::after { width: 18px; opacity: 1; background: var(--omd-blue); }
-.omd-topright { display: flex; align-items: center; gap: 0; flex: none; margin-left: auto; padding-left: 16px; }
-.omd-taskbtn { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 10px; border-radius: 8px; color: #585d67; font-size: 12.5px; font-weight: 500; white-space: nowrap; transition: background .16s ease, color .16s ease, box-shadow .16s ease; }
-.omd-taskbtn:hover { background: rgba(255,252,245,.62); color: #232730; }
-.omd-taskbtn[aria-expanded="true"] { background: rgba(255,253,248,.86); color: #1b1f28; box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 2px 5px -3px rgba(60,44,12,.34); }
-.omd-topinfo { flex: none; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgba(44,36,16,.13); font-size: 12.5px; color: #5a5e68; line-height: 1; letter-spacing: .02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.omd-tab:hover { background: #e2f1fd; color: var(--omd-ink); }
+.omd-tab:active { background: #d6eafb; color: #1c2632; transform: translateY(1px); }
+.omd-tab[aria-current="page"] { background: #fff; color: var(--omd-ink); font-weight: 550; box-shadow: 0 1px 3px rgba(41, 80, 121, .13), 0 3px 10px rgba(41, 80, 121, .03); }
+.omd-tab[aria-current="page"] > svg { color: var(--omd-blue); }
+.omd-tab[aria-current="page"]:hover { background: #fff; color: var(--omd-ink); }
+.omd-topright { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; padding-left: 16px; color: #53677c; }
+.omd-tasktoggle { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 9px; border-radius: 11px; color: #3a5268; font-size: 14px; font-weight: 500; white-space: nowrap; transition: background .16s ease, color .16s ease; }
+.omd-tasktoggle:hover { background: #e2f1fd; color: #1f5f90; }
+.omd-tasktoggle:active { transform: translateY(1px); }
+.omd-tasktoggle[aria-expanded="true"] { background: #e0f2ff; color: var(--omd-blue); }
+.omd-tasktoggle > svg { width: 16px; height: 16px; }
+.omd-taskcount { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 999px; background: var(--omd-blue); color: #fff; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.omd-topinfo { flex: none; margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--omd-border); font-size: 12.5px; color: var(--omd-faint); line-height: 1; letter-spacing: .02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------------ stage */
 
 .omd-stage { position: relative; z-index: 1; flex: 1; min-height: 0; overflow: hidden; }
-.omd-scene { position: absolute; left: 0; top: 0; width: 1120px; height: 760px; transform-origin: 0 0; transition: transform .26s cubic-bezier(.22,.8,.3,1); }
+.omd-scene { position: absolute; left: 0; top: 0; width: 1120px; height: 760px; transform-origin: 0 0; transition: transform .26s cubic-bezier(.22, .8, .3, 1); }
 
 /* ------------------------------------------------------------------ notes */
 
 .omd-note {
   position: absolute; display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 4px 5px 9px 3px;
-  background: linear-gradient(154deg, rgba(255,255,255,.26), rgba(255,255,255,0) 46%), var(--omd-tint, #ffeba2);
-  box-shadow: 0 1px 1px rgba(58,45,14,.08), 0 3px 6px -2px rgba(58,45,14,.09), 0 16px 30px -15px rgba(58,45,14,.28);
-  animation: omd-drop .28s cubic-bezier(.2,.75,.25,1) backwards;
-  transform: rotate(var(--omd-tilt, 0deg));
-  transition: translate .18s cubic-bezier(.2,.75,.25,1), box-shadow .18s ease;
+  border: 1px solid rgba(52, 85, 116, .08);
+  border-radius: 15px;
+  background: linear-gradient(162deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 70%), var(--omd-tint, #fff0b8);
+  box-shadow: var(--omd-lift);
+  animation: omd-drop .28s cubic-bezier(.2, .75, .25, 1) backwards;
+  transition: translate .18s cubic-bezier(.2, .75, .25, 1), box-shadow .18s ease;
 }
-.omd-note:hover { translate: 0 -1.5px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 1px 1px rgba(58,45,14,.08), 0 6px 12px -3px rgba(58,45,14,.11), 0 24px 38px -16px rgba(58,45,14,.3); }
-.omd-note.is-focused { box-shadow: 0 0 0 2px rgba(46,87,232,.42), 0 1px 1px rgba(58,45,14,.08), 0 22px 38px -16px rgba(58,45,14,.26); }
-.omd-note.is-live { translate: 0 -1px; box-shadow: 0 0 0 1px rgba(46,87,232,.18), 0 8px 16px rgba(56,46,22,.12), 0 26px 56px rgba(56,46,22,.16); }
-.omd-notebar { display: flex; align-items: center; gap: 2px; flex: none; height: 30px; padding: 3px 6px 0 9px; color: rgba(60,45,8,.56); cursor: grab; touch-action: none; user-select: none; }
+.omd-note:hover { translate: 0 -2px; box-shadow: 0 1px 3px rgba(36, 77, 117, .08), 0 10px 22px -8px rgba(49, 88, 129, .16), 0 24px 46px -22px rgba(54, 84, 118, .2); }
+.omd-note.is-focused { box-shadow: 0 0 0 2px rgba(33, 118, 183, .24), var(--omd-lift); }
+.omd-note.is-live { translate: 0 -2px; box-shadow: 0 0 0 1px rgba(33, 118, 183, .22), 0 8px 14px rgba(36, 76, 106, .13), 0 22px 55px rgba(36, 76, 106, .1); }
+.omd-notebar { display: flex; align-items: center; gap: 2px; flex: none; height: 34px; padding: 3px 6px 0 10px; color: #5c7187; cursor: grab; touch-action: none; user-select: none; }
 .omd-notebar:active { cursor: grabbing; }
-.omd-dot { position: relative; width: 12px; height: 12px; flex: none; margin: 0 5px 0 0; border-radius: 50%; border: 1px solid rgba(80,60,10,.24); background: var(--omd-next, #fff); box-shadow: inset 0 1px 1px rgba(255,255,255,.38), 0 1px 1px rgba(58,45,14,.06); transition: transform .14s ease, box-shadow .14s ease; }
+.omd-note > .omd-notebar:not(.omd-objectbar):not(.omd-taskpaper-bar) { background: rgba(53, 85, 121, .035); }
+.omd-dot { position: relative; width: 14px; height: 14px; flex: none; margin: 0 5px 0 0; border-radius: 50%; border: 1px solid rgba(53, 85, 121, .26); background: var(--omd-next, #fff); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .38), 0 1px 1px rgba(36, 77, 117, .06); transition: transform .14s ease, box-shadow .14s ease; }
 .omd-dot::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
-.omd-dot:hover { transform: scale(1.14); box-shadow: inset 0 1px 1px rgba(255,255,255,.42), 0 0 0 2px rgba(80,60,10,.09); }
+.omd-dot:hover { transform: scale(1.1); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .42), 0 0 0 3px rgba(33, 118, 183, .12); }
 .omd-dot:active { transform: scale(1.02); }
 .omd-grip { flex: 1; display: grid; place-items: center; height: 100%; }
-.omd-grip::before { content: ""; display: block; width: 22px; height: 3px; border-radius: 2px; background: currentColor; opacity: .16; }
-.omd-by { flex: none; margin-right: 4px; padding: 2px 6px; border-radius: 999px; font-size: 9.5px; line-height: 1.3; font-weight: 600; letter-spacing: .04em; color: #30447a; background: rgba(255,255,255,.42); box-shadow: inset 0 0 0 1px rgba(48,68,122,.18); }
-.omd-x { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; opacity: 0; color: rgba(48,36,8,.72); transition: opacity .14s ease, background .14s ease, color .14s ease; }
+.omd-grip::before { content: ""; display: block; width: 28px; height: 4px; border-radius: 4px; background: currentColor; opacity: .14; }
+.omd-by { flex: none; margin-right: 4px; padding: 2px 7px; border-radius: 999px; font-size: 10px; line-height: 1.35; font-weight: 600; letter-spacing: .02em; color: #185d96; background: rgba(255, 255, 255, .64); box-shadow: inset 0 0 0 1px rgba(33, 118, 183, .12); }
+.omd-note.is-handoff { background: linear-gradient(162deg, rgba(255,255,255,.62), rgba(255,255,255,0) 72%), #f7fbff; box-shadow: 0 0 0 1px rgba(33,118,183,.2), var(--omd-lift); }
+.omd-note.is-handoff::before { content: ""; position: absolute; top: 0; left: 22px; right: 22px; height: 3px; border-radius: 0 0 3px 3px; background: var(--omd-blue); opacity: .72; pointer-events: none; z-index: 2; }
+.omd-handoff-tag { flex: none; margin-right: 4px; padding: 3px 8px; border-radius: 4px; background: var(--omd-blue); color: #fff; font-size: 10px; line-height: 1.25; font-weight: 650; letter-spacing: .08em; box-shadow: 0 1px 2px rgba(31,60,190,.2); }
+.omd-handoff-foot { flex: none; display: flex; justify-content: flex-end; padding: 0 14px 11px; }
+.omd-handoff-resume { height: 30px; padding: 0 11px; border-radius: 8px; background: var(--omd-wash); color: var(--omd-blue-hover); font-size: 12px; font-weight: 600; white-space: nowrap; transition: background .14s ease, color .14s ease; }
+.omd-handoff-resume:hover, .omd-handoff-resume:focus-visible { background: #dfeffc; color: var(--omd-blue-press); }
+.omd-handoff-resume:disabled { opacity: .55; }
+.omd-note.is-handoff .omd-note-text { padding-bottom: 7px; }
+.omd-x { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; opacity: 0; color: #4f657b; transition: opacity .14s ease, background .14s ease, color .14s ease; }
 .omd-note:hover .omd-x, .omd-note:focus-within .omd-x { opacity: .62; }
 .omd-x:focus-visible { opacity: 1; }
-.omd-x:hover { background: rgba(60,50,0,.085); opacity: 1; color: rgba(40,30,6,.96); }
-.omd-x:active { background: rgba(60,50,0,.14); opacity: 1; }
-.omd-note-text { flex: 1; width: 100%; min-height: 0; margin: 0; padding: 2px 20px 16px; border: 0; outline: 0; resize: none; appearance: none; -webkit-appearance: none; background: transparent; color: #21252d; font-family: inherit; font-size: 17px; line-height: 1.75; letter-spacing: .005em; white-space: pre-wrap; overflow-y: auto; scrollbar-width: thin; touch-action: pan-y; user-select: text; }
-.omd-note-text::placeholder { color: #5d5a50; opacity: 1; }
-.omd-root ::selection { background: rgba(46,87,232,.2); }
+.omd-x:hover { background: rgba(53, 85, 121, .08); opacity: 1; color: #243445; }
+.omd-x:active { background: rgba(53, 85, 121, .13); opacity: 1; }
+.omd-note-text { flex: 1; width: 100%; min-height: 0; margin: 0; padding: 12px 20px 17px; border: 0; outline: 0; resize: none; appearance: none; -webkit-appearance: none; background: transparent; color: var(--omd-ink); font-family: inherit; font-size: 17px; line-height: 1.8; letter-spacing: .002em; white-space: pre-wrap; overflow-y: auto; scrollbar-width: thin; touch-action: pan-y; user-select: text; }
+.omd-note-text::placeholder { color: var(--omd-faint); opacity: 1; }
+.omd-root ::selection { background: rgba(33, 118, 183, .18); }
 .omd-note-text { caret-color: var(--omd-blue); }
-.omd-note-text:focus { background: rgba(255,255,255,.14); }
-.omd-resize { position: absolute; right: 1px; bottom: 1px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; opacity: .34; color: #443a13; }
-.omd-resize::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
-.omd-resize:hover { opacity: .8; }
+.omd-note-text:focus { background: rgba(255, 255, 255, .14); }
+.omd-resize { position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; opacity: .78; color: rgba(41, 44, 56, .32); transition: opacity .14s ease, color .14s ease; }
+.omd-resize::after { content: ""; position: absolute; bottom: 3px; right: 3px; width: 9px; height: 9px; background: repeating-linear-gradient(135deg, transparent 0 2px, currentColor 2px 3px); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.omd-resize:hover { opacity: 1; color: rgba(33, 118, 183, .62); }
 
 /* ------------------------------------------------------------------- dock */
 
-.omd-dock { position: absolute; bottom: 22px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; width: max-content; max-width: calc(100% - 24px); padding: 5px; border-radius: 16px; background: rgba(255,253,248,.9); backdrop-filter: blur(14px) saturate(1.08); box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 2px 4px -1px rgba(70,52,18,.08), 0 20px 42px -18px rgba(70,52,18,.34); }
-.omd-dockbtn { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 12px; border-radius: 11px; font-size: 13.5px; font-weight: 500; color: #4c515c; white-space: nowrap; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
-.omd-dockbtn:hover { background: #f5f0e4; color: #1f232c; }
-.omd-dockbtn:active { background: #eee8d9; }
-.omd-dockbtn svg { flex: none; }
-.omd-dockbtn.omd-primary { padding: 0 15px 0 13px; background: linear-gradient(180deg, #3a67f4 0%, #2e57e8 58%, #294fda 100%); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 1px 2px rgba(28,54,160,.28), 0 6px 13px -7px rgba(28,54,160,.62); }
-.omd-dockbtn.omd-primary:hover { background: linear-gradient(180deg, #3360f0 0%, #294fdf 60%, #2548cf 100%); color: #fff; }
-.omd-dockbtn.omd-primary:active { background: #2548cf; color: #fff; }
-.omd-dock-sep { flex: none; width: 1px; height: 18px; margin: 0 2px; background: rgba(44,36,16,.12); }
-.omd-dockbtn.omd-dock-add { gap: 6px; padding: 0 11px 0 9px; font-size: 13px; }
+.omd-dock { position: absolute; bottom: 24px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; width: max-content; max-width: calc(100% - 24px); padding: 7px; border: 1px solid rgba(49, 92, 129, .10); border-radius: 22px; background: rgba(255, 255, 255, .86); backdrop-filter: blur(18px); box-shadow: var(--omd-lift); }
+.omd-dockbtn { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 15px; border-radius: 15px; font-size: 14px; font-weight: 500; color: #2d4257; white-space: nowrap; transition: background .14s ease, color .14s ease, transform .14s ease; }
+.omd-dockbtn:hover { background: #e2f1fd; color: #213b54; transform: translateY(-2px); }
+.omd-dockbtn:active { background: #d6eafb; transform: translateY(1px); }
+.omd-dockbtn svg { flex: none; width: 25px; height: 25px; overflow: visible; }
+.omd-dockbtn.omd-primary { color: #185d96; background: #e4f3ff; font-weight: 550; }
+.omd-dockbtn.omd-primary:hover { background: #d9efff; color: #124f83; }
+.omd-dockbtn.omd-primary:active { background: #cde8fb; }
 
 /* ------------------------------------------------------------------ empty */
 
 .omd-empty { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px 70px; text-align: center; }
-.omd-empty-title { margin: 0; font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", serif; font-size: 32px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; color: #1e222b; text-wrap: balance; }
-.omd-empty-lede { margin: 12px 0 0; max-width: 32ch; font-size: 14px; line-height: 1.85; color: #5a5e67; text-wrap: pretty; }
-.omd-empty-actions { display: flex; gap: 10px; margin-top: 26px; }
+.omd-empty-title { margin: 0; font-family: inherit; font-size: 28px; font-weight: 650; line-height: 1.35; letter-spacing: .01em; color: var(--omd-ink); text-wrap: balance; }
+.omd-empty-lede { margin: 10px 0 0; max-width: 34ch; font-size: 14px; line-height: 1.8; color: var(--omd-faint); text-wrap: pretty; }
+.omd-empty-actions { display: flex; gap: 10px; margin-top: 24px; }
 
 /* ---------------------------------------------------------------- buttons */
 
-.omd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; font-weight: 550; color: #333844; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
-.omd-btn:hover { background: rgba(60,50,20,.07); }
-.omd-btn:disabled { opacity: .32; cursor: default; }
-.omd-btn-primary { background: linear-gradient(180deg, #3a67f4 0%, #2e57e8 58%, #294fda 100%); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 1px 2px rgba(28,54,160,.28), 0 6px 13px -7px rgba(28,54,160,.62); }
-.omd-btn-primary:hover { background: linear-gradient(180deg, #3360f0 0%, #294fdf 60%, #2548cf 100%); color: #fff; }
-.omd-btn-primary:active { background: #2548cf; color: #fff; }
-.omd-btn-ghost { box-shadow: inset 0 0 0 1px rgba(38,34,20,.16); color: #333844; }
-.omd-btn-ghost:hover { background: rgba(60,50,20,.05); }
-.omd-empty-action { height: 38px; padding: 0 16px; border-radius: 10px; }
+.omd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 15px; border-radius: 10px; font-size: 14px; font-weight: 550; color: #33485e; transition: background .15s ease, color .15s ease, box-shadow .15s ease, transform .12s ease; }
+.omd-btn:hover { background: rgba(56, 109, 158, .063); }
+.omd-btn:active { transform: translateY(1px); }
+.omd-btn:disabled { opacity: .35; cursor: default; }
+.omd-btn-primary { background: var(--omd-blue); color: #fff; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .26), 0 2px 5px rgba(24, 72, 105, .11); }
+.omd-btn-primary:hover { background: var(--omd-blue-hover); color: #fff; }
+.omd-btn-primary:active { background: var(--omd-blue-press); color: #fff; }
+.omd-btn-ghost { background: #fff; box-shadow: inset 0 0 0 1px rgba(53, 85, 121, .16); color: #33485e; }
+.omd-btn-ghost:hover { background: #eff6fc; }
+.omd-empty-action { height: 42px; padding: 0 18px; border-radius: 12px; }
 
 /* ------------------------------------------------------------------- chat */
 
-.omd-chatwin { position: absolute; z-index: 40; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: #fffdfb; box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 2px 8px rgba(48,36,12,.06), 0 24px 50px -20px rgba(48,36,12,.28); animation: omd-chat-in .26s cubic-bezier(.2,.75,.25,1) both; }
-.omd-chathead { display: flex; align-items: center; flex: none; gap: 0; padding: 12px 10px 11px 16px; border-bottom: 1px solid rgba(43,36,16,.07); }
-.omd-chatname { display: flex; align-items: center; gap: 7px; flex: none; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: #20242c; }
+.omd-chatwin { position: absolute; z-index: 40; display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(52, 85, 116, .08); border-radius: 21px; background: #fff; box-shadow: var(--omd-lift); animation: omd-chat-in .26s cubic-bezier(.2, .75, .25, 1) both; }
+.omd-chathead { display: flex; align-items: center; flex: none; gap: 0; height: 45px; padding: 0 11px 0 16px; border-bottom: 1px solid var(--omd-hairline); }
+.omd-chatname { display: flex; align-items: center; gap: 8px; flex: none; font-size: 14px; font-weight: 600; letter-spacing: .01em; color: var(--omd-ink); }
 .omd-chatname svg { color: var(--omd-blue); }
-.omd-chatstate { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin-left: 12px; font-size: 12px; color: #5b6069; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.omd-chatdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #c3c6cc; }
+.omd-chatstate { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin-left: 12px; font-size: 12.5px; color: var(--omd-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.omd-chatdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #c3d2df; }
 .omd-chatdot.is-live { background: var(--omd-blue); animation: omd-pulse 1.05s ease-in-out infinite; }
-.omd-iconbtn { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: 2px; border-radius: 8px; color: #5e626c; transition: background .13s ease, color .13s ease; }
-.omd-iconbtn:hover { background: #f4f0e4; color: #1f232c; }
-.omd-iconbtn:active { background: #ece7d9; }
+.omd-iconbtn { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin-left: 2px; border-radius: 9px; color: #5c7187; transition: background .13s ease, color .13s ease; }
+.omd-iconbtn:hover { background: #edf6fe; color: var(--omd-ink); }
+.omd-iconbtn:active { background: #dfeefb; }
+.omd-handoff-btn { flex: none; height: 27px; margin-left: 3px; padding: 0 9px; border-radius: 8px; background: var(--omd-wash); color: var(--omd-blue-hover); font-size: 11.5px; font-weight: 600; white-space: nowrap; transition: background .13s ease, color .13s ease; }
+.omd-handoff-btn:hover, .omd-handoff-btn:focus-visible { background: #dfeffc; color: var(--omd-blue-press); }
+.omd-handoff-btn:disabled { opacity: .55; }
 .omd-chatslot { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .omd-chatslot > * { flex: 1; min-height: 0; }
-.omd-chathint { position: absolute; left: 24px; right: 24px; top: 29%; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; pointer-events: none; }
-.omd-chathint svg { color: var(--omd-blue); opacity: .92; margin-bottom: 3px; }
-.omd-chathint-title { font-size: 17px; font-weight: 600; letter-spacing: .01em; color: #20242c; }
-.omd-chathint-body { max-width: 350px; font-size: 13px; line-height: 1.8; color: #5b6069; text-wrap: pretty; }
-.omd-chathint-ref { margin-top: 5px; font-size: 11.5px; color: #6b6f79; }
+.omd-chathint { position: absolute; left: 24px; right: 24px; top: 27%; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; pointer-events: none; }
+.omd-chathint svg { color: var(--omd-blue); opacity: .94; margin-bottom: 4px; }
+.omd-chathint-title { font-size: 19px; font-weight: 600; letter-spacing: .01em; color: var(--omd-ink); }
+.omd-chathint-body { max-width: 350px; font-size: 13px; line-height: 1.75; color: var(--omd-faint); text-wrap: pretty; }
+.omd-chathint-ref { margin-top: 5px; font-size: 12px; line-height: 1.7; color: #627589; }
 
 /* ------------------------------------------------------------ toast / load */
 
-.omd-toast { position: absolute; bottom: 86px; transform: translateX(-50%); z-index: 70; max-width: min(78%, 620px); padding: 9px 14px; border-radius: 10px; background: #20242e; color: #f8f6ef; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 12px 28px -12px rgba(20,16,4,.5); animation: omd-toast-in .18s ease both; }
-.omd-loading { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: #5a5e67; font-size: 13px; letter-spacing: .02em; }
+.omd-toast { position: absolute; bottom: 98px; transform: translateX(-50%); z-index: 70; max-width: min(78%, 620px); padding: 11px 16px; border-radius: 14px; background: #232732; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--omd-lift); animation: omd-toast-in .18s ease both; }
+.omd-loading { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; color: var(--omd-faint); font-size: 13px; letter-spacing: .01em; }
 .omd-skeleton { display: flex; gap: 22px; align-items: center; }
-.omd-skeleton-note { width: 150px; height: 104px; border-radius: 4px 5px 9px 3px; background-color: #ffe8a2; background-image: linear-gradient(100deg, rgba(255,255,255,.12) 20%, rgba(255,255,255,.52) 50%, rgba(255,255,255,.12) 80%); background-size: 220% 100%; animation: omd-skeleton 1.5s ease-in-out infinite; box-shadow: 0 12px 24px -14px rgba(58,45,14,.26); }
-.omd-skeleton-note.b { background-color: #d9edd6; transform: translateY(12px); animation-delay: .15s; }
-.omd-skeleton-note.c { background-color: #d7e7fd; transform: translateY(-6px); animation-delay: .3s; }
+.omd-skeleton-note { width: 150px; height: 104px; border: 1px solid rgba(52, 85, 116, .08); border-radius: 15px; background-color: #fff0b8; background-image: linear-gradient(100deg, rgba(255, 255, 255, .12) 20%, rgba(255, 255, 255, .5) 50%, rgba(255, 255, 255, .12) 80%); background-size: 220% 100%; animation: omd-skeleton 1.5s ease-in-out infinite; box-shadow: var(--omd-lift); }
+.omd-skeleton-note.b { background-color: #def3e7; animation-delay: .15s; }
+.omd-skeleton-note.c { background-color: #d7ecff; animation-delay: .3s; }
 
 /* ----------------------------------------------------------------- dialog */
 
-.omd-shade { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(26,24,16,.28); backdrop-filter: blur(2px); animation: omd-fade .16s ease both; }
-.omd-dialog { width: min(364px, 86%); padding: 22px; border-radius: 16px; background: var(--omd-paper); box-shadow: 0 28px 64px -20px rgba(30,22,4,.38), 0 2px 8px rgba(30,22,4,.08); }
-.omd-dialog h3 { margin: 0 0 14px; font-size: 16.5px; font-weight: 600; letter-spacing: .01em; color: #1f232c; }
-.omd-dialog input { width: 100%; height: 40px; padding: 0 12px; border-radius: 9px; border: 1px solid rgba(44,40,18,.2); outline: none; background: #fff; color: #222630; font: inherit; font-size: 14.5px; transition: border-color .14s ease, box-shadow .14s ease; }
-.omd-dialog input:hover { border-color: rgba(44,40,18,.32); }
-.omd-dialog input:focus { border-color: var(--omd-blue); box-shadow: 0 0 0 3px rgba(46,87,232,.13); }
-.omd-dialog input::placeholder { color: #5d6069; opacity: 1; }
-.omd-dialog-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 18px; }
-
-/* ------------------------------------------------------------- motion */
-
+.omd-shade { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(33, 56, 84, .17); backdrop-filter: blur(4px); animation: omd-fade .16s ease both; }
+.omd-dialog { width: min(400px, 90%); padding: 24px; border: 1px solid var(--omd-border); border-radius: 23px; background: var(--omd-paper); color: var(--omd-ink); box-shadow: 0 15px 55px rgba(33, 56, 84, .18); }
+.omd-dialog h3 { margin: 0 0 16px; font-size: 18px; font-weight: 600; letter-spacing: .02em; color: var(--omd-ink); }
+.omd-dialog input { width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid #c7d5e2; border-radius: 10px; outline: none; background: #fff; color: var(--omd-ink); font: inherit; font-size: 16px; transition: border-color .14s ease, box-shadow .14s ease; }
+.omd-dialog input:hover { border-color: #aabfd2; }
+.omd-dialog input:focus { border-color: var(--omd-blue); box-shadow: 0 0 0 3px rgba(33, 118, 183, .12); }
+.omd-dialog input::placeholder { color: var(--omd-faint); opacity: 1; }
+.omd-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
 /* ---------------------------------------------- windows · refs · tasks */
 
-.omd-taskcount { display: grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--omd-blue); color: #fff; font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-
-.omd-tray-shade { position: absolute; inset: 0; z-index: 69; background: rgba(38,30,12,.07); animation: omd-fade .16s ease both; }
-.omd-tray { position: absolute; top: 52px; right: 18px; z-index: 70; display: flex; flex-direction: column; width: min(360px, calc(100% - 36px)); max-height: calc(100% - 76px); overflow: hidden; border-radius: 16px; background: var(--omd-paper); box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 2px 6px rgba(48,36,12,.08), 0 26px 52px -20px rgba(48,36,12,.4); animation: omd-fade .16s ease both; }
-.omd-tray-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 13px 10px 9px 18px; }
-.omd-tray-title { font-size: 14px; font-weight: 600; letter-spacing: .01em; color: #20242c; }
-.omd-tray-close { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; color: #5e626c; }
-.omd-tray-close:hover { background: #f4f0e4; color: #1f232c; }
-.omd-tray-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 4px; scrollbar-width: thin; }
-.omd-tray-section { padding: 7px 0 7px; }
-.omd-tray-section + .omd-tray-section { border-top: 1px solid rgba(44,36,16,.07); }
-.omd-tray-heading { padding: 0 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #6a6e77; }
-.omd-taskrow { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px; border-radius: 9px; text-align: left; transition: background .13s ease; }
-.omd-taskrow:hover { background: #f6f2e6; }
-.omd-taskdot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #c3c6cc; }
+.omd-tray-shade { position: absolute; inset: 0; z-index: 69; background: rgba(33, 56, 84, .07); animation: omd-fade .16s ease both; }
+.omd-tray { position: absolute; top: 70px; right: 22px; z-index: 70; display: flex; flex-direction: column; width: min(363px, calc(100% - 36px)); max-height: calc(100% - 92px); overflow: hidden; border: 1px solid var(--omd-border); border-radius: 21px; background: var(--omd-paper); box-shadow: 0 6px 14px rgba(33, 56, 84, .04), 0 23px 64px rgba(33, 56, 84, .16); animation: omd-fade .16s ease both; }
+.omd-tray-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 15px 8px 8px 15px; }
+.omd-tray-title { font-size: 17px; font-weight: 600; letter-spacing: 0; color: var(--omd-ink); }
+.omd-tray-close { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #5c7187; }
+.omd-tray-close:hover { background: #edf6fe; color: var(--omd-ink); }
+.omd-tray-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 4px; scrollbar-width: thin; }
+.omd-tray-section { padding: 8px 0; }
+.omd-tray-section + .omd-tray-section { border-top: 1px solid var(--omd-hairline); }
+.omd-tray-heading { padding: 0 5px 5px; font-size: 12px; font-weight: 550; letter-spacing: .01em; color: var(--omd-faint); }
+.omd-taskrow { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 9px 6px; border-radius: 10px; text-align: left; transition: background .13s ease; }
+.omd-taskrow:hover { background: #edf6fe; }
+.omd-taskdot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #c3d2df; }
 .omd-taskdot.is-running { background: var(--omd-blue); animation: omd-pulse 1.05s ease-in-out infinite; }
-.omd-taskdot.is-blank { background: transparent; box-shadow: inset 0 0 0 1.5px #bfc2c8; }
+.omd-taskdot.is-blank { background: transparent; box-shadow: inset 0 0 0 1.5px #b6c8d8; }
 .omd-tasktext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.omd-tasktitle { font-size: 13px; line-height: 1.45; color: #232730; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.omd-tasksub { font-size: 11.5px; color: #666a73; font-variant-numeric: tabular-nums; }
-.omd-tray-empty { margin: 4px 8px 6px; font-size: 12.5px; line-height: 1.7; color: #666a73; }
-.omd-memory { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; font-size: 12.5px; line-height: 1.65; color: #3a3e48; }
+.omd-tasktitle { font-size: 13.5px; line-height: 1.45; color: var(--omd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.omd-tasksub { font-size: 12px; color: var(--omd-faint); font-variant-numeric: tabular-nums; }
+.omd-tray-empty { margin: 4px 5px 6px; font-size: 12.5px; line-height: 1.75; color: var(--omd-faint); }
+.omd-memory { display: flex; align-items: flex-start; gap: 8px; padding: 6px 5px; font-size: 13px; line-height: 1.65; color: #33485e; }
 .omd-memory > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.omd-memory button { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 5px; color: #6b6f79; opacity: .55; }
-.omd-memory button:hover, .omd-memory button:focus-visible { background: rgba(60,50,20,.08); opacity: 1; color: #22262f; }
-.omd-archive-item { margin: 5px 8px 9px; padding: 10px 10px 9px; border: 1px solid rgba(44,36,16,.12); border-radius: 10px; background: rgba(255,253,248,.58); }
-.omd-archive-title { font-size: 12.5px; font-weight: 600; line-height: 1.5; color: #2a2e37; overflow-wrap: anywhere; }
-.omd-archive-meta, .omd-archive-path { margin-top: 2px; font-size: 11px; line-height: 1.5; color: #666a73; overflow-wrap: anywhere; }
-.omd-archive-path { color: #747780; }
-.omd-archive-restore { height: 28px; margin-top: 7px; padding: 0 9px; border-radius: 7px; background: rgba(46,87,232,.085); color: #2548cf; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-.omd-archive-restore:hover, .omd-archive-restore:focus-visible { background: rgba(46,87,232,.14); color: #1c39ac; }
+.omd-memory button { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-top: 0; border-radius: 6px; color: var(--omd-faint); opacity: .68; }
+.omd-memory button:hover, .omd-memory button:focus-visible { background: #edf6fe; opacity: 1; color: var(--omd-ink); }
+.omd-archive-item { margin: 6px 5px 9px; padding: 11px 12px 10px; border: 1px solid #dae6ef; border-radius: 16px; background: #f8fbfe; }
+.omd-archive-title { font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--omd-ink); overflow-wrap: anywhere; }
+.omd-archive-meta, .omd-archive-path { margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--omd-faint); overflow-wrap: anywhere; }
+.omd-archive-path { color: #5d7286; }
+.omd-archive-restore { height: 30px; margin-top: 8px; padding: 0 10px; border-radius: 8px; background: #eaf5ff; color: #17639d; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.omd-archive-restore:hover, .omd-archive-restore:focus-visible { background: #d9eeff; color: #124f83; }
 .omd-archive-restore:disabled { opacity: .55; }
-.omd-tray-foot { flex: none; padding: 8px 10px 10px; border-top: 1px solid rgba(44,36,16,.07); }
-.omd-tray-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 34px; border-radius: 9px; background: rgba(46,87,232,.08); color: #2549c6; font-size: 13px; font-weight: 550; }
-.omd-tray-new:hover { background: rgba(46,87,232,.14); }
+.omd-tray-foot { flex: none; padding: 10px 8px 8px; border-top: 1px solid var(--omd-hairline); }
+.omd-tray-new { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 38px; border-radius: 10px; background: #eaf5ff; color: #17639d; font-size: 14px; font-weight: 550; }
+.omd-tray-new:hover { background: #d9eeff; }
+.omd-tray-new:active { background: #cde8fb; }
 
-.omd-chatwin.is-active { box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 0 0 1.5px rgba(46,87,232,.24), 0 2px 8px rgba(48,36,12,.06), 0 28px 56px -22px rgba(48,36,12,.34); }
+.omd-chatwin.is-active { box-shadow: 0 0 0 1.5px rgba(33, 118, 183, .24), 0 1px 3px rgba(36, 77, 117, .07), 0 10px 26px -8px rgba(49, 88, 129, .14), 0 26px 54px -22px rgba(54, 84, 118, .2); }
 .omd-chathead { cursor: grab; touch-action: none; user-select: none; }
 .omd-chathead:active { cursor: grabbing; }
 .omd-chatname { flex: 0 1 auto; min-width: 0; max-width: 62%; }
 .omd-chatname svg { flex: none; }
 .omd-chat-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .omd-chat-state-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.omd-root:has(.omd-note.is-live) .omd-chatwin { outline: 2px dashed rgba(46,87,232,.42); outline-offset: 4px; }
-.omd-chatrefs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: none; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(43,36,16,.06); background: #fbf8ef; }
-.omd-refs-label { flex: none; font-size: 11px; letter-spacing: .06em; color: #6a6e77; }
-.omd-refchip { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; height: 24px; padding: 0 4px 0 7px; border-radius: 7px; background: #fffdf8; box-shadow: inset 0 0 0 1px rgba(44,36,16,.1); font-size: 11.5px; line-height: 1; color: #374050; }
+.omd-root:has(.omd-note.is-live) .omd-chatwin { outline: 2px dashed rgba(33, 118, 183, .42); outline-offset: 4px; }
+.omd-chatrefs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: none; padding: 8px 14px 8px 16px; border-bottom: 1px solid var(--omd-hairline); background: #f5faff; }
+.omd-refs-label { flex: none; font-size: 12px; letter-spacing: .01em; color: var(--omd-faint); }
+.omd-refchip { display: inline-flex; align-items: center; gap: 6px; max-width: 210px; height: 26px; padding: 0 4px 0 8px; border-radius: 9px; background: #e6f4ff; font-size: 12px; line-height: 1; color: #175987; }
 .omd-refchip svg { flex: none; color: var(--omd-blue); }
 .omd-refchip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .omd-chatrefs :where(button) { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; margin: 0; }
-.omd-refchip button { display: grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 5px; color: #666a72; }
-.omd-refchip button:hover { background: rgba(60,50,20,.09); color: #1f232c; }
+.omd-refchip button { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 6px; color: #3b6f97; }
+.omd-refchip button:hover { background: rgba(255, 255, 255, .72); color: #124f83; }
 .omd-chatwin :where(button):focus-visible { outline: 2px solid var(--omd-blue); outline-offset: 2px; }
-.omd-chatloading { flex: 1; display: grid; place-items: center; color: #5b6069; font-size: 12.5px; }
-.omd-chaterror { padding: 22px; color: #9a3d2d; font-size: 12.5px; line-height: 1.7; }
+.omd-chatloading { flex: 1; display: grid; place-items: center; color: var(--omd-faint); font-size: 13px; }
+.omd-chaterror { padding: 22px; color: #ad4028; font-size: 13px; line-height: 1.7; }
 
-/* ------------------------------------------- objects · writing · add menu */
+/* ------------------------------------------- objects · writing · add actions */
 
-.omd-by.is-writing { display: inline-flex; align-items: center; gap: 5px; background: rgba(46,87,232,.085); color: #2843b5; box-shadow: inset 0 0 0 1px rgba(46,87,232,.16); }
+.omd-by.is-writing { display: inline-flex; align-items: center; gap: 5px; background: #e4f3ff; color: #185d96; box-shadow: none; }
 .omd-by.is-writing::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--omd-blue); animation: omd-pulse 1.05s ease-in-out infinite; }
 .omd-note.is-writing .omd-note-text { cursor: default; }
 
-.omd-kindtag { flex: none; padding: 2px 6px 2px; border-radius: 5px; background: rgba(255,255,255,.42); box-shadow: inset 0 0 0 1px rgba(60,48,20,.08); font-size: 9.5px; line-height: 1.35; font-weight: 600; letter-spacing: .05em; color: rgba(52,42,18,.64); white-space: nowrap; }
-.omd-objectbar { padding: 5px 6px 0 10px; }
-.omd-objectbar .omd-grip::before { opacity: .15; }
-.omd-note.omd-linkcard { background: linear-gradient(154deg, rgba(255,255,255,.62), rgba(255,255,255,0) 56%), #fffdf8; }
-.omd-note.omd-linkcard.is-app { background: linear-gradient(154deg, rgba(255,255,255,.52), rgba(255,255,255,0) 56%), #ece8ff; }
-.omd-note.omd-picturecard { background: linear-gradient(154deg, rgba(255,255,255,.52), rgba(255,255,255,0) 56%), #fffdf9; }
-.omd-linkrow { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 0; margin: 0 8px 8px; padding: 5px 8px; border-radius: 10px; color: inherit; text-decoration: none; transition: background .14s ease; }
-.omd-linkrow:hover { background: rgba(255,255,255,.62); }
-.omd-linkcard.is-app .omd-linkrow:hover { background: rgba(255,255,255,.48); }
+.omd-kindtag { flex: none; padding: 2px 7px; border-radius: 7px; background: #edf6fe; box-shadow: inset 0 0 0 1px rgba(53, 85, 121, .08); font-size: 10px; line-height: 1.35; font-weight: 550; letter-spacing: .02em; color: #4e6278; white-space: nowrap; }
+.omd-objectbar { height: 36px; padding: 5px 6px 0 12px; color: #60788f; }
+.omd-objectbar .omd-grip::before { opacity: .14; }
+.omd-note.omd-linkcard { background: #fff; }
+.omd-note.omd-linkcard.is-app { background: #fff; }
+.omd-note.omd-linkcard, .omd-note.omd-linkcard.is-app { border-radius: 18px; }
+.omd-note.omd-picturecard { background: #fff; }
+.omd-linkrow { display: flex; align-items: flex-start; gap: 13px; flex: 1; min-height: 0; margin: 0 12px 13px; padding: 6px; border-radius: 11px; color: inherit; text-decoration: none; transition: background .14s ease; }
+.omd-linkrow:hover { background: #eff6fc; }
 .omd-linkrow:focus-visible { outline: 2px solid var(--omd-blue); outline-offset: 1px; }
-.omd-linkglyph { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: rgba(46,87,232,.09); color: var(--omd-blue); transition: background .14s ease; }
-.omd-linkrow:hover .omd-linkglyph { background: rgba(46,87,232,.13); }
-.omd-linkcard.is-app .omd-linkglyph { background: rgba(91,72,209,.12); color: #5342c2; }
-.omd-linkcard.is-app .omd-linkrow:hover .omd-linkglyph { background: rgba(91,72,209,.17); }
-.omd-linktext { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-.omd-linktitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 1.45; letter-spacing: .003em; color: #1e222b; }
-.omd-linkdomain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.5; color: #646872; }
-.omd-linkgo { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: #565b65; opacity: .46; transition: opacity .14s ease, transform .16s ease; }
-.omd-linkrow:hover .omd-linkgo { opacity: .9; transform: translate(1px, -1px); }
-.omd-picture { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; margin: 0 8px; overflow: hidden; border-radius: 8px; background: #f4f0e7; }
-.omd-picture img { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
-.omd-picture-wait { font-size: 11.5px; color: #696d75; letter-spacing: .02em; }
-.omd-picture-wait.is-failed { color: #8a4a3a; }
-.omd-picturecap { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: none; min-height: 29px; padding: 4px 11px 5px; min-width: 0; font-size: 11.5px; color: #5d616a; }
-.omd-picturecaprow { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.omd-picturecaprow svg { flex: none; opacity: .68; }
+.omd-linkglyph { display: grid; place-items: center; align-self: center; flex: none; width: 46px; height: 46px; border-radius: 13px; background: #e7f0fe; color: #3c63c6; transition: background .14s ease; }
+.omd-linkglyph svg { width: 23px; height: 23px; }
+.omd-linkrow:hover .omd-linkglyph { background: #dcebff; }
+.omd-linkcard.is-app .omd-linkglyph { background: #e2f2df; color: #386e48; }
+.omd-linkcard.is-app .omd-linkrow:hover .omd-linkglyph { background: #d6ecd2; }
+.omd-linktext { display: flex; flex-direction: column; align-self: flex-start; gap: 2px; flex: 1; min-width: 0; }
+.omd-linktitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 550; line-height: 1.4; letter-spacing: .002em; color: var(--omd-ink); }
+.omd-linkdomain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.45; color: var(--omd-faint); }
+.omd-linkgo { flex: none; display: grid; place-items: center; align-self: center; width: 20px; height: 20px; color: #4e6d87; opacity: .58; transition: opacity .14s ease, transform .16s ease; }
+.omd-linkrow:hover .omd-linkgo { opacity: 1; transform: translate(1px, -1px); }
+.omd-picture { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; margin: 0 10px; overflow: hidden; border-radius: 8px; background: #edf2f8; }
+.omd-picture img { display: block; width: 100%; height: 100%; border-radius: 8px; object-fit: contain; user-select: none; -webkit-user-drag: none; }
+.omd-picture-wait { font-size: 12.5px; color: var(--omd-faint); letter-spacing: .01em; }
+.omd-picture-wait.is-failed { color: #ad4028; }
+.omd-picturecap { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: none; min-height: 36px; padding: 8px 12px 10px; min-width: 0; font-size: 13px; color: var(--omd-faint); }
+.omd-picturecaprow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.omd-picturecaprow svg { flex: none; color: #5d7891; opacity: .8; }
 .omd-picturecapname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.omd-pictureinsight { display: flex; align-items: center; gap: 4px; padding-left: 17px; min-width: 0; font-size: 11px; line-height: 1.5; color: #555b66; }
+.omd-pictureinsight { display: flex; align-items: center; gap: 5px; padding-left: 18px; min-width: 0; font-size: 11.5px; line-height: 1.5; color: var(--omd-faint); }
 .omd-pictureinsight-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.omd-linkexcerpt { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 1px; overflow: hidden; font-size: 11px; line-height: 1.45; color: #666b75; white-space: nowrap; }
+.omd-linkexcerpt { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 1px; overflow: hidden; font-size: 12px; line-height: 1.45; color: var(--omd-faint); white-space: nowrap; }
 .omd-linkexcerpt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.omd-linkexcerpt.is-state { font-size: 10.5px; color: #787c85; }
-.omd-linkexcerpt.is-state.is-failed { color: #9a4a36; }
-.omd-excerpt-tag { flex: none; display: inline-flex; align-items: center; padding: 1px 4px; border-radius: 3px; background: rgba(46,87,232,.085); color: #2c49bd; font-size: 9px; font-weight: 600; line-height: 1.35; letter-spacing: .04em; }
-.omd-linkcard.is-app .omd-excerpt-tag { background: rgba(91,72,209,.1); color: #5140bb; }
+.omd-linkexcerpt.is-state { font-size: 11.5px; color: #60758a; }
+.omd-linkexcerpt.is-state.is-failed { color: #ad4028; }
+.omd-excerpt-tag { flex: none; display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 4px; background: #e6f4ff; color: #17639d; font-size: 9.5px; font-weight: 600; line-height: 1.35; letter-spacing: .02em; }
+.omd-linkcard.is-app .omd-excerpt-tag { background: #e6f4ff; color: #17639d; }
 
 /* ---------------------------------------------------------- task paper · tray tasks */
-.omd-taskpaper { position: absolute; border-radius: 5px 6px 10px 4px; background: linear-gradient(154deg, rgba(255,255,255,.72), rgba(255,255,255,0) 52%), #fbf8ef; box-shadow: 0 1px 0 rgba(52,42,20,.16), 0 3px 7px -2px rgba(52,42,20,.13), 0 18px 30px -18px rgba(52,42,20,.32); transform: rotate(var(--omd-tilt, 0deg)); transform-origin: 18% 30%; transition: transform .22s cubic-bezier(.2,.75,.25,1), box-shadow .18s ease; animation: omd-drop .28s cubic-bezier(.2,.75,.25,1) backwards; }
-.omd-taskpaper.is-waiting { background: linear-gradient(154deg, rgba(255,255,255,.72), rgba(255,255,255,0) 52%), #fffaf0; }
-.omd-taskpaper.is-failed, .omd-taskpaper.is-interrupted { background: linear-gradient(154deg, rgba(255,255,255,.72), rgba(255,255,255,0) 52%), #fcf7f1; }
-.omd-taskpaper:hover { transform: rotate(var(--omd-tilt, 0deg)) translateY(-1.5px); box-shadow: 0 1px 0 rgba(52,42,20,.16), 0 5px 12px -4px rgba(52,42,20,.17), 0 22px 32px -18px rgba(52,42,20,.34); }
-.omd-taskpaper.is-live { transform: rotate(var(--omd-tilt, 0deg)) translateY(-1px) scale(1.012); box-shadow: 0 0 0 1.5px rgba(46,87,232,.36), 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 22px -8px rgba(52,42,20,.2), 0 28px 44px -20px rgba(52,42,20,.38); }
+.omd-taskpaper { position: absolute; border: 1px solid rgba(52, 85, 116, .08); border-radius: 18px; background: #fff; box-shadow: var(--omd-lift); transition: translate .18s cubic-bezier(.2, .75, .25, 1), box-shadow .18s ease; animation: omd-drop .28s cubic-bezier(.2, .75, .25, 1) backwards; }
+.omd-taskpaper.is-waiting { background: #fffdf9; }
+.omd-taskpaper.is-failed, .omd-taskpaper.is-interrupted { background: #fffbfa; }
+.omd-taskpaper:hover { translate: 0 -2px; box-shadow: 0 1px 3px rgba(36, 77, 117, .08), 0 10px 22px -8px rgba(49, 88, 129, .16), 0 24px 46px -22px rgba(54, 84, 118, .2); }
+.omd-taskpaper.is-live { translate: 0 -2px; box-shadow: 0 0 0 1px rgba(33, 118, 183, .22), 0 8px 14px rgba(36, 76, 106, .13), 0 22px 55px rgba(36, 76, 106, .1); }
 .omd-taskpaper :where(button) { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; margin: 0; -webkit-tap-highlight-color: transparent; }
 .omd-taskpaper :where(button):focus-visible { outline: 2px solid var(--omd-blue); outline-offset: 2px; }
-.omd-taskpaper-bar { height: 30px; padding: 4px 6px 0 12px; gap: 4px; color: rgba(54,45,26,.52); }
-.omd-taskpaper-bar .omd-grip::before { opacity: .19; }
-.omd-taskflag { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 2px 6px 2px 5px; border-radius: 5px; background: rgba(46,87,232,.085); color: #2843b5; font-size: 9.5px; font-weight: 600; line-height: 1.35; letter-spacing: .07em; white-space: nowrap; }
+.omd-taskpaper-bar { height: 36px; padding: 4px 6px 0 12px; gap: 4px; color: #60788f; }
+.omd-taskpaper-bar .omd-grip::before { opacity: .14; }
+.omd-taskflag { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 7px 2px 6px; border-radius: 8px; background: #eaf5ff; color: #185d96; font-size: 10px; font-weight: 600; line-height: 1.35; letter-spacing: .02em; white-space: nowrap; }
 .omd-taskpaper .omd-x { opacity: 0; }
 .omd-taskpaper:hover .omd-x, .omd-taskpaper:focus-within .omd-x { opacity: .62; }
-.omd-taskpaper .omd-x:hover, .omd-taskpaper .omd-x:focus-visible { opacity: 1; background: rgba(60,50,0,.085); color: rgba(40,30,6,.96); }
-.omd-taskpaper-body { padding: 0 14px 12px 15px; }
-.omd-taskpaper-title { margin: 0 0 5px; font-size: 15.5px; font-weight: 600; line-height: 1.45; letter-spacing: .003em; color: #1e222b; overflow-wrap: anywhere; }
-.omd-taskpaper-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; margin-bottom: 7px; font-size: 10.5px; color: #666a73; font-variant-numeric: tabular-nums; }
-.omd-taskstatus { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; }
-.omd-taskstatus.is-running { color: #2843b5; }
+.omd-taskpaper .omd-x:hover, .omd-taskpaper .omd-x:focus-visible { opacity: 1; background: rgba(53, 85, 121, .08); color: #243445; }
+.omd-taskpaper-body { padding: 1px 15px 13px 16px; }
+.omd-taskpaper-title { margin: 0 0 5px; font-size: 16px; font-weight: 600; line-height: 1.45; letter-spacing: .002em; color: var(--omd-ink); overflow-wrap: anywhere; }
+.omd-taskpaper-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; margin-bottom: 8px; font-size: 11.5px; color: var(--omd-faint); font-variant-numeric: tabular-nums; }
+.omd-taskstatus { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
+.omd-taskstatus.is-running { color: #185d96; }
 .omd-taskstatus.is-waiting { color: #8a5a12; }
-.omd-taskstatus.is-done { color: #2c6f57; }
-.omd-taskstatus.is-failed { color: #9b3d2c; }
+.omd-taskstatus.is-done { color: #206c49; }
+.omd-taskstatus.is-failed { color: #ad4028; }
 .omd-taskstatus.is-interrupted { color: #8a5a12; }
 .omd-taskstatus-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .omd-taskstatus.is-running .omd-taskstatus-dot { background: var(--omd-blue); animation: omd-pulse 1.05s ease-in-out infinite; }
-.omd-taskstatus.is-waiting .omd-taskstatus-dot { background: #d5942c; }
-.omd-taskstatus.is-done .omd-taskstatus-dot { background: #3c9475; }
-.omd-taskstatus.is-failed .omd-taskstatus-dot { background: #bf533c; }
-.omd-taskstatus.is-interrupted .omd-taskstatus-dot { background: transparent; box-shadow: inset 0 0 0 1.6px #c98a2e; }
-.omd-taskprogress, .omd-taskattempt { color: #6c7079; }
+.omd-taskstatus.is-waiting .omd-taskstatus-dot { background: #c68a2e; }
+.omd-taskstatus.is-done .omd-taskstatus-dot { background: #2e8b65; }
+.omd-taskstatus.is-failed .omd-taskstatus-dot { background: #ad4028; }
+.omd-taskstatus.is-interrupted .omd-taskstatus-dot { background: transparent; box-shadow: inset 0 0 0 1.6px #c68a2e; }
+.omd-taskprogress, .omd-taskattempt { color: var(--omd-faint); }
 .omd-tasksteps { list-style: none; margin: 0 0 2px; padding: 0; display: flex; flex-direction: column; gap: 1px; }
-.omd-taskstep { display: flex; align-items: flex-start; gap: 7px; min-height: 24px; padding: 2px 0; font-size: 12.5px; line-height: 1.55; color: #626770; }
-.omd-taskstep-mark { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3.5px; border-radius: 50%; color: #fff; background: transparent; box-shadow: inset 0 0 0 1.3px #c9c3b4; }
+.omd-taskstep { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; padding: 2px 0; font-size: 12.5px; line-height: 1.55; color: #4c6075; }
+.omd-taskstep-mark { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3.5px; border-radius: 50%; color: #fff; background: transparent; box-shadow: inset 0 0 0 1.3px #c3d2df; }
 .omd-taskstep-text { min-width: 0; overflow-wrap: anywhere; }
-.omd-taskstep.is-active { color: #20242d; font-weight: 500; }
-.omd-taskstep.is-active .omd-taskstep-mark { background: rgba(46,87,232,.11); box-shadow: inset 0 0 0 1.4px #3b63ea; }
+.omd-taskstep.is-active { color: var(--omd-ink); font-weight: 500; }
+.omd-taskstep.is-active .omd-taskstep-mark { background: #e4f3ff; box-shadow: inset 0 0 0 1.4px var(--omd-blue); }
 .omd-taskstep.is-active .omd-taskstep-mark::after { content: ""; display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--omd-blue); animation: omd-pulse 1.05s ease-in-out infinite; }
-.omd-taskstep.is-done { color: #757982; }
-.omd-taskstep.is-done .omd-taskstep-mark { background: #315cee; box-shadow: none; }
-.omd-taskstep.is-failed { color: #8f3b2d; }
-.omd-taskstep.is-failed .omd-taskstep-mark { background: #bd583f; box-shadow: none; }
-.omd-taskstep.is-skipped { color: #8c8f96; }
-.omd-taskstep.is-skipped .omd-taskstep-mark { box-shadow: inset 0 0 0 1.3px #d3cdbf; }
-.omd-taskstep.is-skipped .omd-taskstep-mark::after { content: ""; display: block; width: 6px; height: 1.3px; border-radius: 1px; background: #aba597; }
-.omd-taskquestion { margin: 8px 0 0; padding: 7px 9px 8px; border-radius: 8px; background: rgba(213,148,44,.1); box-shadow: inset 0 0 0 1px rgba(181,118,26,.13); }
-.omd-taskquestion-tag { display: block; margin-bottom: 2px; font-size: 9.5px; font-weight: 600; letter-spacing: .07em; color: #8a5a12; }
-.omd-taskquestion-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.55; color: #5d4a2b; overflow-wrap: anywhere; }
-.omd-taskoutcome { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #4c515b; overflow-wrap: anywhere; }
-.omd-taskoutcome.is-error { color: #943d2d; background: rgba(190,83,60,.07); padding: 6px 8px; border-radius: 7px; }
-.omd-taskdeliverable { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.64); box-shadow: inset 0 0 0 1px rgba(44,36,16,.09); text-align: left; font-size: 11.5px; line-height: 1.5; color: #333842; transition: background .14s ease; }
-.omd-taskdeliverable:hover { background: #fff; }
-.omd-taskdeliverable:active { background: #f6f2e8; }
-.omd-taskdeliverable > svg { flex: none; color: #3b58bd; }
-.omd-taskdeliverable > svg:last-child { margin-left: auto; color: #6b6f78; opacity: .7; }
-.omd-taskdeliverable-label { flex: none; font-size: 10px; color: #6a6e77; }
+.omd-taskstep.is-done { color: #5f7388; }
+.omd-taskstep.is-done .omd-taskstep-mark { background: var(--omd-blue); box-shadow: none; }
+.omd-taskstep.is-failed { color: #963521; }
+.omd-taskstep.is-failed .omd-taskstep-mark { background: #ad4028; box-shadow: none; }
+.omd-taskstep.is-skipped { color: #687c90; }
+.omd-taskstep.is-skipped .omd-taskstep-mark { box-shadow: inset 0 0 0 1.3px #cbd8e4; }
+.omd-taskstep.is-skipped .omd-taskstep-mark::after { content: ""; display: block; width: 6px; height: 1.3px; border-radius: 1px; background: #9db0c2; }
+.omd-taskquestion { margin: 8px 0 0; padding: 8px 10px 9px; border-radius: 10px; background: rgba(197, 137, 42, .1); box-shadow: inset 0 0 0 1px rgba(164, 110, 25, .15); }
+.omd-taskquestion-tag { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: #8a5a12; }
+.omd-taskquestion-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.55; color: #604715; overflow-wrap: anywhere; }
+.omd-taskoutcome { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: #40556b; overflow-wrap: anywhere; }
+.omd-taskoutcome.is-error { color: #ad4028; background: rgba(180, 57, 41, .06); padding: 7px 9px; border-radius: 9px; }
+.omd-taskdeliverable { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 8px; padding: 7px 9px; border-radius: 10px; background: #f7fbff; box-shadow: inset 0 0 0 1px rgba(53, 85, 121, .1); text-align: left; font-size: 12px; line-height: 1.5; color: #33485e; transition: background .14s ease; }
+.omd-taskdeliverable:hover { background: #edf6fe; }
+.omd-taskdeliverable:active { background: #e4f1fc; }
+.omd-taskdeliverable > svg { flex: none; color: var(--omd-blue); }
+.omd-taskdeliverable > svg:last-child { margin-left: auto; color: #58748d; opacity: .8; }
+.omd-taskdeliverable-label { flex: none; font-size: 10.5px; color: var(--omd-faint); }
 .omd-taskdeliverable-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-.omd-taskactions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-.omd-taskbtn { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 11px; border-radius: 8px; background: rgba(44,36,16,.055); color: #565b65; font-size: 12px; font-weight: 500; white-space: nowrap; transition: background .14s ease, color .14s ease; }
-.omd-taskbtn:hover { background: rgba(44,36,16,.095); color: #20242d; }
-.omd-taskbtn:active { background: rgba(44,36,16,.13); }
-.omd-taskbtn.omd-taskbtn-primary { background: linear-gradient(180deg, #3a67f4 0%, #2e57e8 58%, #294fda 100%); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 5px -2px rgba(28,54,160,.45); }
-.omd-taskbtn.omd-taskbtn-primary:hover { background: linear-gradient(180deg, #3360f0 0%, #294fdf 60%, #2548cf 100%); color: #fff; }
-.omd-taskbtn.omd-taskbtn-primary:active { background: #2548cf; }
-.omd-taskbtn:disabled { opacity: .58; cursor: default; }
-.omd-tray-subheading { margin: 8px 8px 3px; padding-top: 7px; border-top: 1px solid rgba(44,36,16,.06); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; color: #737780; }
-.omd-taskitem { display: flex; align-items: center; gap: 2px; padding-right: 4px; border-radius: 9px; transition: background .13s ease; }
-.omd-taskitem:hover { background: #f6f2e6; }
+.omd-taskactions { display: flex; align-items: center; gap: 7px; margin-top: 11px; }
+.omd-taskbtn { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 11px; border-radius: 9px; background: rgba(56, 109, 158, .08); color: #17639d; font-size: 12.5px; font-weight: 550; white-space: nowrap; transition: background .14s ease, color .14s ease; }
+.omd-taskbtn:hover { background: rgba(33, 118, 183, .13); color: #124f83; }
+.omd-taskbtn:active { background: rgba(33, 118, 183, .18); }
+.omd-taskbtn.omd-taskbtn-primary { background: var(--omd-blue); color: #fff; box-shadow: inset 0 1px 2px rgba(255, 255, 255, .24), 0 2px 5px rgba(24, 72, 105, .14); }
+.omd-taskbtn.omd-taskbtn-primary:hover { background: var(--omd-blue-hover); color: #fff; }
+.omd-taskbtn.omd-taskbtn-primary:active { background: var(--omd-blue-press); }
+.omd-taskbtn:disabled { opacity: .5; cursor: default; }
+.omd-tray-subheading { margin: 8px 5px 3px; padding-top: 8px; border-top: 1px solid #eef4f9; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #60758a; }
+.omd-taskitem { display: flex; align-items: center; gap: 2px; padding-right: 4px; border-radius: 10px; transition: background .13s ease; }
+.omd-taskitem:hover { background: #edf6fe; }
 .omd-taskitem .omd-taskrow { flex: 1; min-width: 0; width: auto; background: transparent; }
 .omd-taskitem .omd-taskrow:hover { background: transparent; }
 .omd-taskitem .omd-tasksub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.omd-taskdot.is-waiting { background: #d5942c; box-shadow: 0 0 0 2.5px rgba(213,148,44,.16); }
-.omd-taskdot.is-failed { background: #bd583f; }
-.omd-taskdot.is-interrupted { background: transparent; box-shadow: inset 0 0 0 1.6px #c98a2e; }
-.omd-taskdot.is-done { background: #8fa0c9; }
-.omd-taskaction { flex: none; height: 26px; padding: 0 9px; border-radius: 7px; background: rgba(46,87,232,.08); color: #2843b5; font-size: 11.5px; font-weight: 550; white-space: nowrap; transition: background .13s ease; }
-.omd-taskaction:hover { background: rgba(46,87,232,.14); }
-.omd-taskaction.is-retry { background: rgba(190,83,60,.09); color: #963d2c; }
-.omd-taskaction.is-retry:hover { background: rgba(190,83,60,.15); }
+.omd-taskdot.is-waiting { background: #c68a2e; box-shadow: 0 0 0 2.5px rgba(198, 138, 46, .16); }
+.omd-taskdot.is-failed { background: #ad4028; }
+.omd-taskdot.is-interrupted { background: transparent; box-shadow: inset 0 0 0 1.6px #c68a2e; }
+.omd-taskdot.is-done { background: #7da3c4; }
+.omd-taskaction { flex: none; height: 26px; padding: 0 9px; border-radius: 8px; background: #eaf5ff; color: #17639d; font-size: 12px; font-weight: 550; white-space: nowrap; transition: background .13s ease; }
+.omd-taskaction:hover { background: #d9eeff; }
+.omd-taskaction.is-retry { background: rgba(180, 57, 41, .08); color: #ad4028; }
+.omd-taskaction.is-retry:hover { background: rgba(180, 57, 41, .14); }
 .omd-taskaction:disabled { opacity: .55; cursor: default; }
-.omd-taskremove { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: #74777f; opacity: .55; transition: opacity .13s ease, background .13s ease; }
-.omd-taskremove:hover, .omd-taskremove:focus-visible { background: rgba(60,50,20,.08); opacity: 1; color: #22262f; }
-.omd-tray-more { margin: 2px 8px 5px; font-size: 11px; line-height: 1.55; color: #747780; }
+.omd-taskremove { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; color: var(--omd-faint); opacity: .62; transition: opacity .13s ease, background .13s ease; }
+.omd-taskremove:hover, .omd-taskremove:focus-visible { background: #e4f1fc; opacity: 1; color: var(--omd-ink); }
+.omd-tray-more { margin: 2px 5px 5px; font-size: 12px; line-height: 1.55; color: #60758a; }
 
-.omd-linkdialog { width: min(388px, 88%); }
-.omd-dialog .omd-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 11px; font-size: 12px; font-weight: 500; letter-spacing: .02em; color: #5b5f68; }
+.omd-linkdialog { width: min(400px, 90%); }
+.omd-dialog .omd-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 500; letter-spacing: .01em; color: #4e6278; }
 .omd-dialog .omd-field input { font-weight: 400; letter-spacing: 0; }
-.omd-field-error { margin: -3px 0 10px; font-size: 12px; line-height: 1.55; color: #a23e2c; }
-.omd-linktip { margin: 1px 0 0; font-size: 11.5px; line-height: 1.7; color: #6b6e76; }
-.omd-linkdialog .omd-dialog-actions { margin-top: 16px; }
+.omd-field-error { margin: -4px 0 11px; font-size: 12.5px; line-height: 1.55; color: #ad4028; }
+.omd-linktip { margin: 1px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--omd-faint); }
+.omd-linkdialog .omd-dialog-actions { margin-top: 20px; }
 
 @keyframes omd-drop { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 @keyframes omd-chat-in { from { opacity: 0; translate: 14px 0; } to { opacity: 1; translate: 0 0; } }
@@ -944,16 +1039,32 @@ window.__ModuleLoader__.load({
 @keyframes omd-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes omd-pulse { 0%,100% { opacity: .32; } 50% { opacity: 1; } }
 @keyframes omd-skeleton { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+
+@media (max-width: 820px) {
+  .omd-top { min-height: 62px; padding: 12px 12px 8px; gap: 4px; }
+  .omd-brand { margin-right: 0; }
+  .omd-mark { width: 32px; height: 32px; }
+  .omd-tabs { gap: 2px; padding: 4px 2px; }
+  .omd-tab { height: 34px; padding: 0 10px; gap: 6px; font-size: 14px; }
+  .omd-topright { gap: 4px; padding-left: 4px; }
+  .omd-tasktoggle { padding: 0 7px; gap: 5px; }
+  .omd-taskbtn-label, .omd-topinfo { display: none; }
+  .omd-dock { bottom: max(12px, env(safe-area-inset-bottom)); padding: 5px; gap: 0; max-width: calc(100% - 16px); }
+  .omd-dockbtn { flex-direction: column; justify-content: center; gap: 2px; height: 55px; padding: 3px 8px; border-radius: 13px; font-size: 12px; }
+  .omd-dockbtn svg { width: 22px; height: 22px; }
+  .omd-toast { bottom: 88px; }
+  .omd-tray { top: 62px; right: 12px; max-height: calc(100% - 82px); }
+  .omd-empty { padding-bottom: 88px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .omd-note, .omd-taskpaper, .omd-chatwin, .omd-toast, .omd-shade, .omd-dockbtn, .omd-btn, .omd-tab, .omd-x, .omd-dot, .omd-tray, .omd-tray-new, .omd-taskbtn, .omd-taskrow, .omd-memory button, .omd-taskaction, .omd-taskremove, .omd-taskdeliverable { animation: none; transition: none; }
+  .omd-note, .omd-taskpaper, .omd-chatwin, .omd-toast, .omd-shade, .omd-dockbtn, .omd-btn, .omd-tab, .omd-x, .omd-dot, .omd-tray, .omd-tray-new, .omd-tasktoggle, .omd-taskbtn, .omd-taskrow, .omd-memory button, .omd-taskaction, .omd-taskremove, .omd-taskdeliverable { animation: none; transition: none; }
   .omd-chatdot.is-live, .omd-taskdot.is-running, .omd-by.is-writing::before, .omd-taskstatus.is-running .omd-taskstatus-dot, .omd-taskstep.is-active .omd-taskstep-mark::after { animation: none; }
-  .omd-note:hover, .omd-note.is-live { translate: none; }
-  .omd-taskpaper:hover, .omd-taskpaper.is-live { transform: rotate(var(--omd-tilt, 0deg)); }
+  .omd-note:hover, .omd-note.is-live, .omd-taskpaper:hover, .omd-taskpaper.is-live, .omd-dockbtn:hover, .omd-dockbtn:active, .omd-btn:active, .omd-tab:active, .omd-tasktoggle:active, .omd-taskbtn:active { translate: none; transform: none; }
   .omd-linkgo { transition: none; }
   .omd-scene { transition: none; }
   .omd-skeleton-note { animation: none; }
 }
-
 `
 
 
@@ -972,7 +1083,7 @@ window.__ModuleLoader__.load({
     // ------------------------------------------------------------- 便签
 
     function NoteCard(props) {
-      const { note, scale, onPatch, onDelete, autofocus, onQuote, writing = false } = props
+      const { note, scale, onPatch, onDelete, autofocus, onQuote, writing = false, onResumeHandoff, resumeBusy = false } = props
       const [draft, setDraft] = useState(note.body)
       const [focused, setFocused] = useState(false)
       const [live, setLive] = useState(null)
@@ -1080,13 +1191,12 @@ window.__ModuleLoader__.load({
       }
 
       return h('article', {
-        className: 'omd-note' + (live !== null ? ' is-live' : '') + (focused ? ' is-focused' : '') + (writing ? ' is-writing' : ''),
+        className: 'omd-note' + (note.handoff ? ' is-handoff' : '') + (live !== null ? ' is-live' : '') + (focused ? ' is-focused' : '') + (writing ? ' is-writing' : ''),
         'data-note-id': note.id,
         style: {
           left: frame.x, top: frame.y, width: frame.w, height: frame.h,
           '--omd-tint': COLORS[note.color] ?? COLORS[0],
           '--omd-next': COLORS[((note.color || 0) + 1) % COLORS.length],
-          '--omd-tilt': tiltFor(note.id) + 'deg',
           zIndex: live !== null ? 60 : 1,
         },
       },
@@ -1099,10 +1209,10 @@ window.__ModuleLoader__.load({
             onClick: () => onPatch(note.id, { color: ((note.color || 0) + 1) % COLORS.length }),
           }),
           h('div', { className: 'omd-grip', 'aria-hidden': true }),
-          note.by === 'agent' ? h('span', {
+          note.handoff ? h('span', { className: 'omd-handoff-tag' }, tt('handoff.badge')) : (note.by === 'agent' ? h('span', {
             className: 'omd-by' + (writing ? ' is-writing' : ''),
             title: writing ? tt('note.writing') : tt('note.agent'),
-          }, writing ? tt('note.writing') : 'Agent') : null,
+          }, writing ? tt('note.writing') : 'Agent') : null),
           h('button', {
             type: 'button', className: 'omd-x', title: tt('note.delete'), 'aria-label': tt('note.delete'),
             onClick: () => onDelete(note.id),
@@ -1120,6 +1230,13 @@ window.__ModuleLoader__.load({
           onFocus: () => setFocused(true),
           onBlur: () => { setFocused(false); commit() },
         }),
+        note.handoff && typeof onResumeHandoff === 'function' ? h('div', { className: 'omd-handoff-foot' },
+          h('button', {
+            type: 'button', className: 'omd-handoff-resume', disabled: resumeBusy,
+            title: tt('handoff.resumeHint'),
+            onClick: () => onResumeHandoff(note.id),
+          }, resumeBusy ? tt('handoff.resuming') : tt('handoff.resume')),
+        ) : null,
         h('span', {
           className: 'omd-resize', 'aria-hidden': true,
           onPointerDown: startResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize,
@@ -1263,7 +1380,6 @@ window.__ModuleLoader__.load({
             : null
       const shellStyle = {
         left: frame.x, top: frame.y, width: frame.w, height: frame.h,
-        '--omd-tilt': tiltFor(note.id) + 'deg',
         zIndex: live !== null ? 60 : 1,
       }
       const bar = h('div', {
@@ -1407,7 +1523,6 @@ window.__ModuleLoader__.load({
         'aria-label': tt('task.aria', { title: task.title, status: statusLabel }),
         style: {
           left: pos.x, top: pos.y, width: TASK_PAPER_WIDTH,
-          '--omd-tilt': tiltFor(task.id) + 'deg',
           zIndex: live !== null ? 60 : 2,
         },
       },
@@ -1589,7 +1704,7 @@ window.__ModuleLoader__.load({
           variant: 'embedded', phase, hero: false, onWorkspaceSelected: openWorkspace,
         }, { slots: { views: ChatOnlyView } }),
         showHint ? h('div', { className: 'omd-chathint' },
-          h(SparkIcon, { size: 15 }),
+          h(SparkIcon, { size: 22 }),
           h('div', { className: 'omd-chathint-title' }, tt('chat.hintTitle')),
           h('div', { className: 'omd-chathint-body' }, tt('chat.hintBody')),
           h('div', { className: 'omd-chathint-ref' }, tt('chat.refHint')),
@@ -1603,6 +1718,7 @@ window.__ModuleLoader__.load({
       const {
         win, title, running, stateText, refs, active, sessions, SessionProvider, renderSlot, openWorkspace,
         onStatus, onClose, onNewChat, onRemoveRef, onFocus, onDragStart, onDragMove, onDragEnd,
+        canHandoff, handoffBusy, onHandoff,
       } = props
       const [sessionRef, setSessionRef] = useState(null)
       const [error, setError] = useState(null)
@@ -1642,7 +1758,7 @@ window.__ModuleLoader__.load({
           onPointerCancel: onDragEnd,
         },
           h('div', { className: 'omd-chatname' },
-            h(SparkIcon, { size: 14 }),
+            h(SparkIcon, { size: 19 }),
             h('span', { className: 'omd-chat-title' }, title),
           ),
           running
@@ -1651,6 +1767,10 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'omd-chat-state-text' }, stateText),
               )
             : h('div', { className: 'omd-chatstate', 'aria-hidden': true }),
+          canHandoff && typeof onHandoff === 'function' ? h('button', {
+            type: 'button', className: 'omd-handoff-btn', title: tt('handoff.requestHint'),
+            disabled: Boolean(handoffBusy), onClick: () => onHandoff(win.sessionId),
+          }, handoffBusy ? tt('handoff.requesting') : tt('handoff.request')) : null,
           h('button', {
             type: 'button', className: 'omd-iconbtn', title: tt('chat.new'), 'aria-label': tt('chat.new'),
             onClick: onNewChat,
@@ -1780,6 +1900,8 @@ window.__ModuleLoader__.load({
       const [trayOpen, setTrayOpen] = useState(false)
       const [retryingTaskId, setRetryingTaskId] = useState(null)
       const [restoringArchiveId, setRestoringArchiveId] = useState(null)
+      const [handoffBusyId, setHandoffBusyId] = useState(null)
+      const [resumingHandoffId, setResumingHandoffId] = useState(null)
       const [modal, setModal] = useState(null)
       const [toast, setToast] = useState(null)
       const [focusNoteId, setFocusNoteId] = useState(null)
@@ -2183,6 +2305,44 @@ window.__ModuleLoader__.load({
         }
       }, [restoringArchiveId, applyIncoming, notify])
 
+      const requestHandoff = useCallback(async (sessionId) => {
+        if (!deskId || !sessionId || handoffBusyId) return
+        setHandoffBusyId(sessionId)
+        try {
+          await api('handoff/request', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ workspaceId: deskId, sessionId }),
+          })
+          notify(tt('handoff.requested'))
+        } catch (error) {
+          notify(tt('handoff.requestFailed', { message: String((error && error.message) || error) }))
+        } finally {
+          setHandoffBusyId(null)
+        }
+      }, [deskId, handoffBusyId, notify])
+
+      const resumeHandoff = useCallback(async (noteId) => {
+        if (!deskId || !noteId || resumingHandoffId) return
+        const note = desk && desk.notes.find((entry) => entry.id === noteId)
+        if (!note || !note.handoff) return
+        setResumingHandoffId(noteId)
+        try {
+          const result = await api('handoff/resume', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ workspaceId: deskId, noteId }),
+          })
+          applyIncoming(result.state)
+          if (typeof result.sessionId === 'string' && result.sessionId !== '') openWindow(result.sessionId, deskId)
+          notify(tt('handoff.resumed'))
+        } catch (error) {
+          notify(tt('handoff.resumeFailed', { message: String((error && error.message) || error) }))
+        } finally {
+          setResumingHandoffId(null)
+        }
+      }, [deskId, desk, resumingHandoffId, applyIncoming, openWindow, notify])
+
       const openDeliverable = useCallback((noteId) => {
         setFocusNoteId(noteId)
       }, [])
@@ -2213,9 +2373,8 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'omd-root' },
           h('style', null, CSS),
           h('header', { className: 'omd-ui omd-top' },
-            h('div', { className: 'omd-brand' },
-              h(BrandMark, { size: 26 }),
-              h('span', { className: 'omd-brandname' }, tt('brand.name')),
+            h('div', { className: 'omd-brand', role: 'img', 'aria-label': tt('brand.name'), title: tt('brand.name') },
+              h(BrandMark, { size: 36 }),
             ),
           ),
           h('main', { className: 'omd-stage' },
@@ -2352,26 +2511,24 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'omd-root' },
         h('style', null, CSS),
         h('header', { className: 'omd-ui omd-top' },
-          h('div', { className: 'omd-brand' },
-            h(BrandMark, { size: 26 }),
-            h('span', { className: 'omd-brandname' }, tt('brand.name')),
+          h('div', { className: 'omd-brand', role: 'img', 'aria-label': tt('brand.name'), title: tt('brand.name') },
+            h(BrandMark, { size: 36 }),
           ),
-          h('span', { className: 'omd-rule', 'aria-hidden': true }),
           h('nav', { className: 'omd-tabs', 'aria-label': tt('top.desks') },
             desks.map((item) => h('button', {
               key: item.id, type: 'button', className: 'omd-tab',
               'aria-current': item.id === desk.id ? 'page' : undefined,
               title: item.path ? `${item.name}\n${item.path}` : item.name,
               onClick: () => { void changeDesk(item) },
-            }, h('span', null, item.name))),
+            }, h(DeskIcon, { size: 16 }), h('span', null, item.name))),
           ),
           h('div', { className: 'omd-topright' },
             h('button', {
-              type: 'button', className: 'omd-taskbtn', 'aria-haspopup': 'dialog',
+              type: 'button', className: 'omd-tasktoggle', 'aria-haspopup': 'dialog',
               'aria-expanded': trayOpen ? 'true' : 'false', title: tt('tasks.title'), 'aria-label': tt('tasks.title'),
               onClick: () => setTrayOpen((value) => !value),
             },
-              h(TaskIcon, { size: 15 }),
+              h(TaskIcon, { size: 16 }),
               h('span', { className: 'omd-taskbtn-label' }, tt('tasks.label')),
               attentionTaskCount > 0 ? h('span', { className: 'omd-taskcount' }, String(attentionTaskCount)) : null,
             ),
@@ -2392,6 +2549,8 @@ window.__ModuleLoader__.load({
                 onPatch: patchNote, onDelete: removeNote, onQuote: quoteNote,
                 autofocus: focusNoteId === note.id,
                 writing: writingFor(note),
+                onResumeHandoff: (noteId) => { void resumeHandoff(noteId) },
+                resumeBusy: resumingHandoffId === note.id,
               })
             }),
             visibleTaskPapers.map((task) => {
@@ -2432,30 +2591,32 @@ window.__ModuleLoader__.load({
               onRemoveRef: (noteId) => removeRef(win.sessionId, noteId),
               onFocus: focusWindow,
               onDragStart: startWindowDrag, onDragMove: moveWindowDrag, onDragEnd: endWindowDrag,
+              canHandoff: Boolean(summary && !summary.blank),
+              handoffBusy: handoffBusyId === win.sessionId,
+              onHandoff: (sessionId) => { void requestHandoff(sessionId) },
             })
           }),
           h('div', { className: 'omd-ui omd-dock', role: 'toolbar', style: { left: overlayLeft, display: compactChat ? 'none' : undefined } },
             h('button', {
               type: 'button', className: 'omd-dockbtn omd-primary', title: tt('dock.chatHint'),
               onClick: openChat,
-            }, h(SparkIcon, { size: 15 }), tt('dock.chat')),
+            }, h(SparkIcon, { size: 22 }), tt('dock.chat')),
             h('button', {
               type: 'button', className: 'omd-dockbtn', title: tt('dock.noteHint'),
               onClick: () => { void addNote() },
-            }, h(NoteIcon, { size: 16 }), tt('dock.note')),
-            h('span', { className: 'omd-dock-sep', 'aria-hidden': true }),
+            }, h(DockGlyph, { kind: 'note', size: 25 }), tt('dock.note')),
             h('button', {
-              type: 'button', className: 'omd-dockbtn omd-dock-add', title: tt('dock.imageHint'),
+              type: 'button', className: 'omd-dockbtn', title: tt('dock.imageHint'),
               onClick: () => { if (imageInputRef.current) imageInputRef.current.click() },
-            }, h(ImageIcon, { size: 15 }), tt('dock.image')),
+            }, h(DockGlyph, { kind: 'image', size: 25 }), tt('dock.image')),
             h('button', {
-              type: 'button', className: 'omd-dockbtn omd-dock-add', title: tt('dock.linkHint'),
+              type: 'button', className: 'omd-dockbtn', title: tt('dock.linkHint'),
               onClick: () => setModal({ kind: 'link', app: false }),
-            }, h(LinkIcon, { size: 15 }), tt('dock.link')),
+            }, h(DockGlyph, { kind: 'link', size: 25 }), tt('dock.link')),
             h('button', {
-              type: 'button', className: 'omd-dockbtn omd-dock-add', title: tt('dock.appHint'),
+              type: 'button', className: 'omd-dockbtn', title: tt('dock.appHint'),
               onClick: () => setModal({ kind: 'link', app: true }),
-            }, h(AppIcon, { size: 15 }), tt('dock.app')),
+            }, h(DockGlyph, { kind: 'app', size: 25 }), tt('dock.app')),
           ),
           h('input', {
             ref: imageInputRef, type: 'file', accept: IMAGE_TYPES.join(','), style: { display: 'none' },

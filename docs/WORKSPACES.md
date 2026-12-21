@@ -28,7 +28,7 @@ v0.4.x 的产品与数据结构决定。一句话：**DSH 工作区是桌子的�
 
 原先只有插件「从桌上开始」的会话能用 `desk_*`；既然工作区就是桌，v0.4 起：
 
-- 只要 `workspaceRegistry` 的任一 workspace 的 `sessionIds` 含该 Session，就提供 17 个 `desk_*` 工具，并注入该工作区的桌面系统提示。
+- 只要 `workspaceRegistry` 的任一 workspace 的 `sessionIds` 含该 Session，就提供 18 个 `desk_*` 工具，并注入该工作区的桌面系统提示。
 - 包括从 DSH 原生侧栏 / 新会话按钮启动的普通会话，以及被 fork 的子会话；不再有插件私有的 `deskOfSession` 名单。
 - 不在任何原生工作区的 Session 无桌面工具与提示词。
 - 这是产品上的统一，也是代价：纯代码工作区也会出现空桌 tab，相关会话会承担工具 schema 和提示上下文。
@@ -62,6 +62,15 @@ v0.4.x 的产品与数据结构决定。一句话：**DSH 工作区是桌子的�
 
 注册表可能保留已有归属而目录暂时缺失；桌仍以 `workspaceId` 展示，便签与记忆照常可用。新建会话是否成功由 DSH 决定。
 
+## 收工纸与接着做
+
+收工纸是普通 `note` 物件上的一个可选 `handoff: { sessionId, generatedAt }` 标记：仍然可拖动、编辑、引用、删除；不算新物件类型。正文是给人和模型读的纯文本，固定四段：做成的事、定下的事（可空）、还没完（可空）、下一步。结构化输入只在 `desk_write_handoff` 工具调用里存在，落盘后以纸面正文为主，不额外保存「已完成/待办」数组，避免和正文/任务状态形成第二套真源。
+
+- `writeHandoff` 同一 Session 只对应一张纸：再次收工原地替换正文、时间、纸高下限，不新增副本。`done` 至少一项、`next` 必须非空；没做成的事不能编造。工具在 Host 经 `boundDesk(exec)` 取得该 Session 所属工作区的桌，只有工作区成员能调用。
+- **收工请求** `POST /handoff/request { workspaceId, sessionId }` 不自己调用模型。它检查原生工作区 / Session 归属与归档状态后，经 `sessionController.prompt(mode:'queue')` 向原对话排入一段 `[收工纸]` 提示；Agent 在随后的回合里调用 `desk_write_handoff`。这是一个真实 Session 的普通回合，仍受模型质量、排队和权限影响；请求成功只表示提示被接受，不保证纸已生成。
+- **接着做** `POST /handoff/resume { workspaceId, noteId }` 检查纸仍有 `handoff` 标记，先 `newDeskSession(workspaceId)`（即 `sessionController.create({ workspaceId })`）开一段新的原生 Session，再用 `mode:'queue'` 发送 `[接着做]` 提示：先 `desk_read_note` 这张纸、核对现状、从「下一步」开始、不重做已经做成的事。新 Session 由 DSH attach 到这个工作区；同一张纸可被多次接着做，每次一段新对话，不消费纸。
+- 收工不会自动建任务或写共同记忆；是否建任务 / 记忆由原对话按既有规则决定。接着做只是把纸的 id 和指令送进新会话，不复制历史消息、不替换模型或 Agent 预设。
+
 ## 迁移
 
 v4 → v5 不迁移。用户确认原型阶段可重置：
@@ -74,4 +83,4 @@ v4 → v5 不迁移。用户确认原型阶段可重置：
 
 - 归档桌的显式删除、导出 / 合并两张归档桌；目前只有找回，且不覆盖有内容的工作区。
 - 是否应该让「纯代码、不写材料」的工作区也能在插件里隐藏，同时不破坏 tab 与工作区一一对应的承诺；目前按真实工作区全量展示。
-- 是否要把 17 个工具的 schema 进一步按需 / 精简加载，降低所有工作区会话的常驻上下文成本。
+- 是否要把 18 个工具的 schema 进一步按需 / 精简加载，降低所有工作区会话的常驻上下文成本。

@@ -13,13 +13,14 @@ import {
   IMAGE_MIMES, MAX_DRAFT_APPEND, MAX_IMAGE_BYTES, MAX_MEMORY_TEXT, MAX_MEMORIES, MAX_NOTE_BODY, MAX_UNDERSTANDING, NOTE_COLORS,
   addDeskMemory, applyOp, archiveDesk, createImage, createNote, createTask, deskById, ensureDesk, estimateNoteHeight, failTask,
   finishTask, noteById, noteExcerpt, noteTitle, normalizeState, nowIso, objectKind, restoreArchivedDesk, retryTask, searchDeskMemory,
-  seedState, taskById, updateTaskStep, uid, waitTask,
+  seedState, taskById, updateTaskStep, uid, waitTask, writeHandoff,
 } from './lib/store.js'
 
 export const name = 'on-my-desk'
 export const inject = ['tools']
 
 const ROUTE_PREFIX = '/on-my-desk/api'
+const BRAND_ICON_FILE = new URL('./icon.png', import.meta.url)
 const MAX_HTTP_BODY = 512 * 1024
 const MAX_IMAGE_JSON_BODY = Math.ceil(MAX_IMAGE_BYTES * 4 / 3) + 64 * 1024
 const SCENE_WIDTH = 1120
@@ -125,6 +126,14 @@ function extractPageInfo(body, fallbackTitle = '') {
 
 function retryPromptText(task, previousError) {
   return `[桌上任务 · ${task.attempts > 1 ? '重试' : '继续'}] 请继续你负责的任务 [${task.id}]《${task.title}》。${previousError ? `上次没有完成：${previousError}。` : '上一轮执行中断了，任务还没有收尾。'}请先核对现有步骤和已经产出的东西，从未完成的部分接着做，不要重复已完成的工作；用 desk_task_step 更新步骤，需要用户拍板就用 desk_task_wait，完成后用 desk_task_finish（可指向桌上的交付便签），确实做不下去用 desk_task_fail 写清原因。`
+}
+
+function handoffRequestText(workspaceTitle) {
+  return `[收工纸] 用户在工作区「${workspaceTitle}」的桌上点了「收工」。请只依据这次对话里真实发生的事，调用 desk_write_handoff 留下一张给下一次对话看的纸：title 简短；done 写做成的事（具体结果或产出，不写过程日志）；decided 写已经定下的决定；open 写还没解决的事；next 写下一段对话坐下就能开始的第一步，要具体。没有的项目就留空数组，不要编造；如果这次对话几乎没有产出，也如实写明并给一个诚实的下一步。写完只回一句「收工纸已经放在桌上了」，不要重复整张纸。`
+}
+
+function handoffResumeText(noteId, title) {
+  return `[接着做] 用户从桌上的收工纸 [${noteId}]《${title}》按下了「接着做」。请先用 desk_read_note 读这张纸，再按需核对桌上的相关材料，从其中「下一步」开始推进；已经做成的事不要重做。如果下一步需要用户拍板，直接问。只有值得留在桌上的新东西才写上桌。`
 }
 
 export function apply(ctx) {
@@ -991,6 +1000,49 @@ export function apply(ctx) {
         return `任务《${task.title}》[${task.id}] 已标为失败：${task.error}\n请把失败原因如实告诉用户；用户可以在任务面板或任务纸上点「重试」，届时你会收到继续这条任务的提示。`
       },
     },
+    {
+      name: 'desk_write_handoff',
+      description: '把这次对话收束成一张留在工作区桌上的「收工纸」，交给下一段对话接着做。只在用户点了「收工」或明确让你写交接 / 收工纸时使用。只写这次对话真实发生的事，不编造；写完后不要重复整张纸的全文。',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: '这次收工的主题，简短具体，例如「发布准备收尾」。' },
+          done: {
+            type: 'array', minItems: 1, maxItems: 8,
+            items: { type: 'string' },
+            description: '做成的事：具体结果或产出，不是过程日志。至少一项。',
+          },
+          decided: {
+            type: 'array', maxItems: 8,
+            items: { type: 'string' },
+            description: '已经定下的决定，没有就留空数组。',
+          },
+          open: {
+            type: 'array', maxItems: 8,
+            items: { type: 'string' },
+            description: '还没解决的事，没有就留空数组。',
+          },
+          next: { type: 'string', description: '下一段对话坐下就能开始的具体第一步；如果确实没有，可以诚实写先核对或等用户决定什么。' },
+        },
+        required: ['title', 'done', 'next'],
+        additionalProperties: false,
+      },
+      output: TOOL_OUTPUT(),
+      async execute(args, exec) {
+        const desk = boundDesk(exec)
+        if (!desk) return '当前对话不在桌子上，用不了 desk_write_handoff。'
+        const sessionId = sessionOf(exec)
+        let note
+        try {
+          note = writeHandoff(desk, args, sessionId)
+        } catch (error) {
+          return `没有写成收工纸：${error instanceof Error ? error.message : String(error)}`
+        }
+        touchActivity(desk.workspaceId, `写好了收工纸《${noteTitle(note, 40)}》`, sessionId)
+        writeState()
+        return `收工纸已经放到「${deskTitle(desk)}」的桌上：[${note.id}]《${noteTitle(note, 40)}》。\n用户会看到「收工纸」小签和「接着做」按钮。回用户一句话即可，不要再把整张纸重复一遍。`
+      },
+    },
   ]
 
   if (typeof ctx.tools?.include === 'function') {
@@ -1015,6 +1067,25 @@ export function apply(ctx) {
     const sessionId = created?.sessionId ?? created?.value?.sessionId
     if (typeof sessionId !== 'string' || sessionId === '') throw new Error('创建会话没有返回 sessionId')
     return sessionId
+  }
+
+  async function promptDeskSession(sessionId, requestId, text, timeoutMs = 15000) {
+    const controller = ctx.get('sessionController')
+    if (!controller || typeof controller.prompt !== 'function') {
+      throw new Error('DSH 还不能从这个入口给对话发提示')
+    }
+    const abort = new AbortController()
+    const timer = setTimeout(() => { try { abort.abort() } catch {} }, timeoutMs)
+    try {
+      await controller.prompt({
+        requestId,
+        sessionId,
+        mode: 'queue',
+        content: [{ type: 'text', text }],
+      }, abort.signal)
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   // ------------------------------------------- understanding: link previews
@@ -1142,6 +1213,22 @@ export function apply(ctx) {
         return
       }
       const route = url.pathname.slice(ROUTE_PREFIX.length).replace(/^\/+/, '')
+
+      if (req.method === 'GET' && route === 'brand-icon') {
+        try {
+          const bytes = readFileSync(BRAND_ICON_FILE)
+          res.writeHead(200, {
+            'content-type': 'image/png',
+            'content-length': bytes.length,
+            'cache-control': 'private, max-age=3600',
+            'x-content-type-options': 'nosniff',
+          })
+          res.end(bytes)
+        } catch {
+          sendJson(res, 404, { ok: false, error: '找不到产品图标' })
+        }
+        return
+      }
 
       const assetMatch = route.match(/^asset\/([a-zA-Z0-9_-]+)$/)
       if (req.method === 'GET' && assetMatch) {
@@ -1373,6 +1460,51 @@ export function apply(ctx) {
         return
       }
 
+      if (req.method === 'POST' && route === 'handoff/request') {
+        const payload = await readJson(req)
+        const workspaceId = String(payload?.workspaceId ?? '')
+        const workspace = nativeWorkspace(workspaceId)
+        const sessionId = String(payload?.sessionId ?? '')
+        if (!workspace) { sendJson(res, 400, { ok: false, error: '这个 DSH 工作区不存在' }); return }
+        if (!workspace.sessionIds.includes(sessionId)) {
+          sendJson(res, 400, { ok: false, error: '这段对话不属于这个工作区' }); return
+        }
+        if (Array.isArray(workspaceRegistry()?.archivedSessionIds)
+          && workspaceRegistry().archivedSessionIds.includes(sessionId)) {
+          sendJson(res, 400, { ok: false, error: '这段对话已在 DSH 中归档；先取消归档再收工' }); return
+        }
+        try {
+          await promptDeskSession(sessionId, `omd-handoff-${sessionId}-${Date.now().toString(36)}`, handoffRequestText(workspace.title))
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: `没能请这段对话写收工纸：${error instanceof Error ? error.message : String(error)}` })
+          return
+        }
+        sendJson(res, 200, { ok: true })
+        return
+      }
+
+      if (req.method === 'POST' && route === 'handoff/resume') {
+        const payload = await readJson(req)
+        const workspaceId = String(payload?.workspaceId ?? '')
+        if (!nativeWorkspace(workspaceId)) { sendJson(res, 400, { ok: false, error: '这个 DSH 工作区不存在' }); return }
+        const desk = deskById(state, workspaceId)
+        const note = desk ? noteById(desk, String(payload?.noteId ?? '')) : null
+        if (!note || objectKind(note) !== 'note' || !note.handoff) {
+          sendJson(res, 400, { ok: false, error: '这张收工纸已经不在桌上了' }); return
+        }
+        let sessionId
+        try {
+          sessionId = await newDeskSession(workspaceId)
+          await promptDeskSession(sessionId, `omd-resume-${sessionId}-${Date.now().toString(36)}`,
+            handoffResumeText(note.id, noteTitle(note, 60)))
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: `没能从这张纸开始新对话：${error instanceof Error ? error.message : String(error)}` })
+          return
+        }
+        sendJson(res, 200, { ok: true, state: publicState(), sessionId })
+        return
+      }
+
       if (req.method === 'POST' && route === 'archive/restore') {
         const payload = await readJson(req)
         const archivedWorkspaceId = String(payload?.workspaceId ?? '')
@@ -1507,6 +1639,7 @@ export function apply(ctx) {
           '理解材料：清单里的“页面”或“理解”只是已有线索。要真正看懂图片，调用 read_image（file_path 用清单里的本机路径）；要真正读懂链接，调用 web_fetch（url 用网址）。读完后用 desk_describe 把一两句可靠结论记在对应物件上，所有对话的清单都会更新。如果当前没有 read_image / web_fetch，或模型/工具报错说不能读图，就如实告诉用户没看到，绝不编造画面或网页内容。',
           '共同记忆：同一张桌子的所有对话共享一层“桌上共同记忆”，用于可复用的结论、决定、发现和交付摘要。开始需要背景的工作、或用户提到以前做过的事时，先用 desk_memory_search 检索；得到值得复用的结论就用 desk_memory_write 记成自足的一两句（不要记流水账或寒暄，不要重复记）。跨工作区、且用户明确要求「记住…」的事才用 desk_remember，不要和共同记忆混用。',
           '任务：任务是真正独立的物件，一个对话可以负责多个。用户交办需要多步推进、可能等他拍板、或有交付物的工作时，用 desk_task_start 建任务（标题 + 3–6 个可勾选步骤）。每完成一步立刻用 desk_task_step 把它标为 done（会自动激活下一步）；需要用户决定时用 desk_task_wait 写清问题并结束本轮；要交付时先把成果写在桌上便签里，再用 desk_task_finish 并把 deliverableNoteId 指向那张便签；确实做不下去才用 desk_task_fail 写清原因。不要在任务仍为 running 时结束本轮——要么 wait、finish 或 fail。任务失败或中断后，用户会点「重试」，届时你会收到继续提示。',
+          '桌上的「收工纸」是之前一段对话留下的交接：从收工纸接着做时先读它、核对现状，不要重复已经做成的事；只有用户点了「收工」或明确让你写交接时，才用 desk_write_handoff 写新的收工纸。收工纸里只写真实发生的事，不编造。',
           '回答仍在对话里；只有值得留在桌上的东西才写上桌。',
           '当用户明确说「记住…」时，调用 desk_remember 把它记进长期记忆；只有用户明确要求记住的才记，不要自动记。',
         )

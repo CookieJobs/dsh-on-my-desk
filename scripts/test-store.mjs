@@ -5,7 +5,7 @@ import {
   STATE_VERSION, applyOp, archiveDesk, createImage, createLink, createNote, deskById, ensureDesk,
   linkHost, normalizeState, noteExcerpt, noteTitle, objectKind, objectSummary, placeNote, seedState,
   addDeskMemory, createTask, deleteTask, failTask, finishTask, restoreArchivedDesk, retryTask, searchDeskMemory, taskById,
-  taskPaperHeight, taskPaperVisible, updateTaskStep, waitTask,
+  taskPaperHeight, taskPaperVisible, updateTaskStep, waitTask, writeHandoff,
 } from '../lib/store.js'
 
 const WS = 'ws-daily'
@@ -193,6 +193,7 @@ test('images are placed as paper objects while bytes stay outside state; refs ac
   assert.equal(noteTitle(image), '白板.png')
   assert.equal(objectSummary(image), '1200×800')
   assert.ok(image.w === 300 && image.h >= 140)
+  assert.equal(image.h, 259, 'picture auto height follows the 36px bar, 36px caption and 10px gutters')
   assert.throws(() => createImage(daily, { name: 'x', mime: 'image/svg+xml', naturalW: 10, naturalH: 10 }))
   const link = createLink(daily, { url: 'https://example.com', title: 'Example' })
   applyOp(state, { type: 'add-ref', workspaceId: WS, sessionId: 's1', noteId: image.id })
@@ -214,6 +215,7 @@ test('drafts round-trip, carry their writer session, and a hand edit releases th
   assert.equal(draft.draft, true)
   assert.equal(draft.draftSessionId, 's1')
   assert.ok(draft.h >= 300)
+  assert.equal(draft.h, 300, 'a fresh long-writing sheet still opens at the 300px minimum')
   const restored = normalizeState(JSON.parse(JSON.stringify(state)))
   const rdraft = deskById(restored, WS).notes.find((n) => n.id === draft.id)
   assert.equal(rdraft.draft, true)
@@ -423,4 +425,38 @@ test('restoring refuses to overwrite a workspace that already has its own desk c
   assert.ok(state.archivedDesks[WS])
   assert.equal(state.desks['ws-occupied'].notes.length, 1)
   assert.throws(() => restoreArchivedDesk(state, 'missing', 'ws-new'), /找不到/)
+})
+
+test('a Session can leave one handoff paper; asking again rewrites that paper', () => {
+  const { state, daily } = dailyState()
+  const first = writeHandoff(daily, {
+    title: '发布准备收尾',
+    done: ['完成发布清单', '写出公告初稿'],
+    decided: ['周五上午发布'],
+    open: ['外部渠道还没确认'],
+    next: '先向用户确认外部渠道，再定稿公告。',
+  }, 's1')
+  assert.equal(first.by, 'agent')
+  assert.equal(first.color, 4)
+  assert.equal(first.handoff.sessionId, 's1')
+  assert.ok(first.handoff.generatedAt)
+  assert.match(first.body, /^收工纸 · 发布准备收尾\n\n做成的事\n· 完成发布清单\n· 写出公告初稿/)
+  assert.match(first.body, /定下的事\n· 周五上午发布/)
+  assert.match(first.body, /还没完\n· 外部渠道还没确认/)
+  assert.match(first.body, /下一步\n先向用户确认外部渠道，再定稿公告。/)
+  const count = daily.notes.length
+  const second = writeHandoff(daily, { title: '发布收尾 v2', done: ['完成清单'], decided: [], open: [], next: '直接发内部渠道。' }, 's1')
+  assert.equal(second.id, first.id)
+  assert.equal(daily.notes.length, count)
+  assert.match(second.body, /发布收尾 v2/)
+  assert.doesNotMatch(second.body, /外部渠道还没确认/)
+  assert.doesNotMatch(second.body, /定下的事/)
+  const other = writeHandoff(daily, { title: '另一段', done: ['只做了一点'], next: '继续。' }, 's2')
+  assert.notEqual(other.id, first.id)
+  assert.equal(daily.notes.filter((note) => note.handoff).length, 2)
+  const restored = normalizeState(JSON.parse(JSON.stringify(state)))
+  assert.equal(restored.desks[WS].notes.find((note) => note.id === first.id).handoff.sessionId, 's1')
+  assert.throws(() => writeHandoff(daily, { title: '空', done: [], next: '继续' }, 's1'), /至少需要写一件/)
+  assert.throws(() => writeHandoff(daily, { title: '空', done: ['做了'], next: '   ' }, 's1'), /下一步/)
+  assert.throws(() => writeHandoff(daily, { title: '空', done: ['做了'], next: '继续' }, ''), /工作区里的对话/)
 })

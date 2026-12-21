@@ -106,7 +106,7 @@ assert.ok(promptSection && typeof promptSection.text === 'function', 'prompt sec
 
 const scope = { session: { id: 's1' } }
 const defs = registry.getAll(scope)
-assert.equal(defs.length, 17, 'the Host exposes 17 desk tools')
+assert.equal(defs.length, 18, 'the Host exposes 18 desk tools')
 assert.equal(registry.getAll({ session: { id: 'outsider' } }).length, 0)
 const tool = (name) => defs.find((def) => def.name === name)
 const exec = { agent: { session: { id: 's1' } } }
@@ -137,6 +137,14 @@ async function call(method, routePath, body, peer = {}) {
   try { json = JSON.parse(raw.toString('utf8')) } catch {}
   return { status: res.status, headers: res.headers, raw, json }
 }
+
+// The real package icon is served same-origin for the top bar and sidebar.
+const brandIcon = await call('GET', 'brand-icon')
+assert.equal(brandIcon.status, 200)
+assert.equal(brandIcon.headers['content-type'], 'image/png')
+assert.equal(brandIcon.headers['x-content-type-options'], 'nosniff')
+assert.ok(brandIcon.raw.length > 1000 && brandIcon.raw.length < 256 * 1024)
+assert.equal(brandIcon.raw.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
 
 // 1. The prompt carries the desk manifest, tasks, shared memory and understanding rules.
 let p = promptFor('s1')
@@ -334,7 +342,7 @@ const dropTask = await call('POST', 'op', { type: 'delete-task', workspaceId: 'w
 assert.equal(dropTask.status, 200); assert.equal(deskById(dropTask.json.state, 'ws-daily').tasks.some((task) => task.id === task2.id), false)
 
 // 10. Workspaces are the identity: every native Session gets its workspace's desk, title follows DSH, no plugin ledger is stored.
-assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 17, 'a normal Session in another workspace is on that desk too')
+assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 18, 'a normal Session in another workspace is on that desk too')
 assert.match(promptFor('s-product'), /产品设计/)
 assert.match(promptFor('s-product'), /这张桌子上还没有物件/)
 assert.doesNotMatch(promptFor('s1'), /产品设计/)
@@ -356,7 +364,7 @@ assert.equal(created.status, 200)
 assert.equal(typeof created.json.sessionId, 'string')
 assert.ok(workspaces.get('ws-daily').sessionIds.includes(created.json.sessionId), 'DSH attachSession owns new Session membership')
 assert.equal(deskById(readState(), 'ws-daily').sessionIds, undefined, 'creating a Session writes nothing to the desk ledger')
-assert.equal(registry.getAll({ session: { id: created.json.sessionId } }).length, 17)
+assert.equal(registry.getAll({ session: { id: created.json.sessionId } }).length, 18)
 
 // 11. Removing the native workspace archives its sidecar desk; nothing is deleted and the active id clears.
 assert.equal((await call('POST', 'op', { type: 'set-active-workspace', workspaceId: 'ws-product' })).status, 200)
@@ -385,8 +393,64 @@ assert.equal(restored.json.reattachedSessions, 1)
 assert.equal(restored.json.skippedSessions, 0)
 assert.ok(workspaces.get(restored.json.workspaceId).sessionIds.includes('s-product'), 'old Session returns to the re-created native workspace')
 assert.match(promptFor('s-product'), /只属于产品的材料/)
-assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 17)
+assert.equal(registry.getAll({ session: { id: 's-product' } }).length, 18)
 assert.equal((await call('POST', 'archive/restore', { workspaceId: 'ws-product' })).status, 400, 'archive is consumed once')
 
+// 13. A conversation can be asked to leave a handoff paper; the Agent writes it with a structured tool.
+const beforeHandoff = prompts.length
+const asked = await call('POST', 'handoff/request', { workspaceId: 'ws-daily', sessionId: 's1' })
+assert.equal(asked.status, 200, JSON.stringify(asked.json))
+assert.equal(prompts.length, beforeHandoff + 1)
+assert.equal(prompts.at(-1).sessionId, 's1')
+assert.equal(prompts.at(-1).mode, 'queue')
+assert.match(prompts.at(-1).content[0].text, /\[收工纸\]/)
+assert.match(prompts.at(-1).content[0].text, /desk_write_handoff/)
+assert.match(prompts.at(-1).content[0].text, /不要编造/)
+assert.equal((await call('POST', 'handoff/request', { workspaceId: 'ws-daily', sessionId: 'outsider' })).status, 400)
+const handoffOut = await tool('desk_write_handoff').execute({
+  title: '发布准备收尾',
+  done: ['完成发布清单', '写出公告初稿'],
+  decided: ['周五上午发布'],
+  open: ['外部渠道还没确认'],
+  next: '先向用户确认外部渠道，再定稿公告。',
+}, exec)
+assert.match(handoffOut, /收工纸已经放到/)
+st = readState()
+let handoffNote = deskById(st, 'ws-daily').notes.find((note) => note.handoff?.sessionId === 's1')
+assert.ok(handoffNote)
+assert.equal(handoffNote.by, 'agent')
+assert.match(handoffNote.body, /^收工纸 · 发布准备收尾/)
+assert.match(handoffNote.body, /做成的事\n· 完成发布清单\n· 写出公告初稿/)
+assert.match(handoffNote.body, /定下的事\n· 周五上午发布/)
+assert.match(handoffNote.body, /还没完\n· 外部渠道还没确认/)
+assert.match(handoffNote.body, /下一步\n先向用户确认外部渠道，再定稿公告。/)
+const handoffCount = deskById(st, 'ws-daily').notes.length
+const rewritten = await tool('desk_write_handoff').execute({
+  title: '发布准备收尾（更新）', done: ['完成发布清单'], next: '直接发给内部渠道。',
+}, exec)
+assert.match(rewritten, /收工纸已经放到/)
+st = readState()
+assert.equal(deskById(st, 'ws-daily').notes.length, handoffCount, 'asking again rewrites the Session handoff instead of stacking duplicates')
+handoffNote = deskById(st, 'ws-daily').notes.find((note) => note.id === handoffNote.id)
+assert.match(handoffNote.body, /发布准备收尾（更新）/)
+assert.doesNotMatch(handoffNote.body, /外部渠道还没确认/)
+assert.equal(deskById(st, 'ws-daily').notes.filter((note) => note.handoff).length, 1)
+assert.match(await tool('desk_look').execute({}, exec), /\[.*?\] 便签《收工纸 · 发布准备收尾/)
+
+// 14. "Continue from this paper" opens a fresh native Session in the same workspace and queues the handoff prompt there.
+const resumed = await call('POST', 'handoff/resume', { workspaceId: 'ws-daily', noteId: handoffNote.id })
+assert.equal(resumed.status, 200, JSON.stringify(resumed.json))
+assert.equal(typeof resumed.json.sessionId, 'string')
+assert.ok(workspaces.get('ws-daily').sessionIds.includes(resumed.json.sessionId))
+assert.equal(registry.getAll({ session: { id: resumed.json.sessionId } }).length, 18)
+const resumePrompt = prompts.at(-1)
+assert.equal(resumePrompt.sessionId, resumed.json.sessionId)
+assert.match(resumePrompt.content[0].text, /\[接着做\]/)
+assert.match(resumePrompt.content[0].text, new RegExp(handoffNote.id))
+assert.match(resumePrompt.content[0].text, /已经做成的事不要重做/)
+assert.equal((await call('POST', 'handoff/resume', { workspaceId: 'ws-daily', noteId: 'missing' })).status, 400)
+assert.equal((await call('POST', 'handoff/resume', { workspaceId: 'ws-daily', noteId: doneTaskNoteId() })).status, 400)
+function doneTaskNoteId() { return deskById(readState(), 'ws-daily').notes.find((note) => !note.handoff && note.by === 'user').id }
+
 rmSync(root, { recursive: true, force: true })
-console.log('host smoke passed: workspace-keyed desks, live native membership/title, archived removal + recovery, 17 tools, tasks/retry, link + image understanding')
+console.log('host smoke passed: workspace-keyed desks, archived recovery, 18 tools, handoff request + rewrite + resume, tasks/retry, link + image understanding')
