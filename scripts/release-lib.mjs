@@ -133,6 +133,17 @@ export function planNpmPublish({ version, latest, existing, headSha, allowFirstR
     return { action: 'skip', reason: `npm ${version} is already published from this commit` }
   }
   if (latest !== null && latest !== undefined) {
+    // npm creates a public placeholder while a brand-new package is being
+    // processed (or while its first release is staged). It is not a stable
+    // ordering reference, but a first-release preflight must not misread it
+    // as corruption while the real version is still on its way.
+    if (latest === '0.0.0-stage') {
+      if (allowFirstRelease) return { action: 'publish', firstRelease: true }
+      throw codedError(
+        'NPM_PACKAGE_PROCESSING',
+        `npm only serves the 0.0.0-stage placeholder for ${version}; wait for the registry to finish processing the new package (do not publish again; use --first-release only for a brand-new package)`,
+      )
+    }
     if (parseVersion(latest) === null) {
       throw codedError('NPM_LATEST_UNSUPPORTED', `npm latest is not a stable X.Y.Z version: ${latest}`)
     }

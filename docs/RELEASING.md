@@ -66,15 +66,15 @@ npm 不允许给尚不存在的包预配置 Trusted Publisher：配置入口在�
    npm view dsh-on-my-desk@0.10.0 gitHead dist.tarball
    ```
 
-   确认 `latest` 是这个版本、`gitHead` 等于本地 release commit，并且 `dist.tarball` 真的能下载。新建包偶尔会先只留下 `0.0.0-stage` 占位，或 tarball 几分钟内 404；等 registry 可读后再核对，必要时按 npm 提示补发同一个版本，不要直接升下一个版本掩盖问题。
+   确认 `latest` 是这个版本、`gitHead` 等于本地 release commit，并且 `dist.tarball` 真的能下载。**新包发布后可能先显示 `Your package is being processed and may take a few minutes to become available.`，此时 registry 只暴露 `0.0.0-stage` 占位、`0.10.0` 还是 404，或 tarball 短暂 404。这是处理中的状态，不是失败**：不要重复发布，也不要升版本；直接轮询实时版本清单和 dist-tags，通常几分钟内 `latest` 会变成真实版本。处理中再次 `npm publish` 会得到 `E409 Cannot publish over previously staged version`，此时 `npm stage list` 也可能是空的——先看实时版本清单，确认真的还没出现再决定。
 
 3. 包存在后配置 Trusted Publisher。可以在 npmjs.com 打开包 Settings → Trusted Publisher → GitHub Actions：Owner `CookieJobs`、Repository `dsh-on-my-desk`、Workflow filename `publish.yml`、Environment 留空。也可以在已登录且启用了 2FA、npm 版本足够新（`npm trust` 需要 npm 11.15 以上）时执行：
 
    ```sh
-   npx npm@latest trust github dsh-on-my-desk --file publish.yml --repo CookieJobs/dsh-on-my-desk --yes
+   npx --yes npm@11.21.3 trust github dsh-on-my-desk --file publish.yml --repo CookieJobs/dsh-on-my-desk --allow-publish --yes
    ```
 
-   然后核对 `npm trust list dsh-on-my-desk`。没有配好之前，后续 tag 工作流里的 npm 发布会失败；首次版本的 Release 仍可由下面的重跑路径补上，但不要把“现在能跳过发布”当成 Trusted Publisher 已经生效。
+   `--allow-publish`（或只允许暂存的 `--allow-stage-publish`）是必需的权限标志，不传会直接报错。这个命令需要 npm 11.15 以上；本机自带的 npm 可能较旧，所以用 `npx` 指定版本。成功后核对 `npm trust list dsh-on-my-desk`，应看到 `type: github`、`file: publish.yml`、`repository: CookieJobs/dsh-on-my-desk` 与 `permissions: publish, stage publish`。没有配好之前，后续 tag 工作流里的 npm 发布会失败；首次版本的 Release 仍可由下面的重跑路径补上，但不要把“首次版本能跳过发布”当成 Trusted Publisher 已经生效——自动发布路径要从下一个版本开始验证。
 
 4. 推送 release commit 与 tag：
 
@@ -125,6 +125,7 @@ dsh-market 是市场应用，不是目录。它的插件列表来自 [awesome-ds
 - 如果 GitHub Release 是草稿、或已经被标记为 latest 的版本更新了，先让人决定怎么处理草稿或旧 tag，不要删校验绕过。工作流会故意拒绝。
 - 如果发布脚本已在本地 commit/tag，但 atomic push 失败：修好网络/远端后重试 `git push --atomic origin main refs/tags/vX.Y.Z`。若 tag 已存在或版本不对，停下来告诉用户。
 - 如果本地 `--first-release` 预检发现 npm 上已有版本或 `latest`，说明包已不是全新包，停止并使用正常发版流程。
+- 如果新包发布后只看到 `0.0.0-stage`：这是 npm 正在处理新包。脚本会把这种状态识别为 `NPM_PACKAGE_PROCESSING`，不要用 `--first-release` 去覆盖它；等实时版本清单出现真实版本、`latest` 指向它、`gitHead` 与发布提交一致后再推 tag。tag 工作流等待 registry 时也以实时版本清单与 dist-tags 为准。
 
 ## 6. DSH 升级之后
 

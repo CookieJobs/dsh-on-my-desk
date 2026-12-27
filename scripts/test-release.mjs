@@ -101,6 +101,14 @@ test('npm publish plan publishes only newer versions and skips only the same com
     { action: 'publish', firstRelease: true },
   )
   assert.throws(
+    () => planNpmPublish({ version: '0.10.0', latest: '0.0.0-stage', existing: null, headSha: sha }),
+    error => error.code === 'NPM_PACKAGE_PROCESSING',
+  )
+  assert.deepEqual(
+    planNpmPublish({ version: '0.10.0', latest: '0.0.0-stage', existing: null, headSha: sha, allowFirstRelease: true }),
+    { action: 'publish', firstRelease: true },
+  )
+  assert.throws(
     () => planNpmPublish({ version: '0.3.2', latest: null, existing: {}, headSha: sha, allowFirstRelease: true }),
     error => error.code === 'NPM_VERSION_ALREADY_PUBLISHED',
   )
