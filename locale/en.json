@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "On my desk",
+    "title": "DSH-on-my-desk",
     "description": "Every DSH workspace has a desk that remembers it. Its tabs are your native workspaces. Each workspace holds notes, pictures, links, app entries, real tasks with deliverables, and a searchable shared desk memory available to every conversation in that workspace. Agents can view images, read pages and record what they understood. DSH owns workspaces, directories and Sessions; desk materials live in $DSH_HOME/on-my-desk/."
   }
 }

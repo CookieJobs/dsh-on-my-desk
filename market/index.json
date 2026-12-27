@@ -1,0 +1,99 @@
+{
+  "format": 1,
+  "title": {
+    "en": "CookieJobs DSH plugins",
+    "zh": "CookieJobs 的 DSH 插件"
+  },
+  "description": {
+    "en": "Plugins for DeepSeek Harness by CookieJobs.",
+    "zh": "CookieJobs 为 DeepSeek Harness 开发的插件。"
+  },
+  "metadata": {
+    "categories": {
+      "productivity": {
+        "title": {
+          "en": "Productivity",
+          "zh": "效率"
+        }
+      }
+    },
+    "labels": {
+      "desk": {
+        "title": {
+          "en": "Desk",
+          "zh": "桌子"
+        }
+      },
+      "notes": {
+        "title": {
+          "en": "Notes",
+          "zh": "便签"
+        }
+      },
+      "memory": {
+        "title": {
+          "en": "Memory",
+          "zh": "记忆"
+        }
+      },
+      "workspace": {
+        "title": {
+          "en": "Workspace",
+          "zh": "工作区"
+        }
+      }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-on-my-desk",
+      "title": {
+        "en": "DSH-on-my-desk",
+        "zh": "DSH-on-my-desk"
+      },
+      "description": {
+        "en": "Workspace desks for DeepSeek Harness: native workspaces become desks with notes, pictures, links, outcomes, tasks and shared memory; session cards, handoff cards, an assistant rail and clipboard image paste are included.",
+        "zh": "给 DeepSeek Harness 的每个原生工作区一张会记得它的桌子：便签、图片、链接、成果卡、任务与共同记忆按工作区归位，并带会话卡、交接卡、右侧「本桌」助手栏和剪贴板贴图。"
+      },
+      "icon": "https://raw.githubusercontent.com/CookieJobs/dsh-on-my-desk/main/assets/icon-180.png",
+      "author": "CookieJobs",
+      "homepage": "https://github.com/CookieJobs/dsh-on-my-desk#readme",
+      "repository": {
+        "url": "https://github.com/CookieJobs/dsh-on-my-desk"
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "desk",
+          "notes",
+          "workspace",
+          "memory",
+          "tasks",
+          "assistant",
+          "productivity",
+          "canvas"
+        ],
+        "labels": [
+          "desk",
+          "notes",
+          "memory",
+          "workspace"
+        ],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.10.0",
+          "publishTimestamp": 1798372417,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.4.0-rc.1 <0.5.0"
+          }
+        }
+      ]
+    }
+  ]
+}

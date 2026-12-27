@@ -1,10 +1,19 @@
 {
   "name": "dsh-on-my-desk",
-  "version": "0.5.0",
-  "private": true,
-  "description": "Every DSH workspace has a desk for notes, pictures, links, tasks and shared memory — with native workspace identity and real workspace conversations.",
+  "version": "0.10.0",
+  "description": "Every DSH workspace has a desk for notes, pictures, links, outcomes, tasks and shared memory — with native workspace identity, session cards, handoff cards and an assistant rail.",
   "license": "MIT",
+  "author": "CookieJobs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CookieJobs/dsh-on-my-desk.git"
+  },
+  "homepage": "https://github.com/CookieJobs/dsh-on-my-desk#readme",
+  "bugs": {
+    "url": "https://github.com/CookieJobs/dsh-on-my-desk/issues"
+  },
   "type": "module",
+  "main": "./index.js",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -18,14 +27,19 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.png",
+    "assets/icon-180.png",
     "README.md",
+    "LICENSE",
     "docs",
+    "screenshots.json",
     "scripts",
     "PRODUCT.md",
-    "DESIGN.md"
+    "DESIGN.md",
+    "THIRD_PARTY_NOTICES.md",
+    "market/index.json"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": ">=0.4.0-rc.1 <0.5.0"
   },
   "dsh": {
     "bundle": {
@@ -41,7 +55,24 @@
       ]
     }
   },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "desk",
+    "notes",
+    "workspace",
+    "memory",
+    "tasks",
+    "productivity"
+  ],
   "scripts": {
-    "test": "node --test scripts/test-store.mjs && node scripts/test-host.mjs"
+    "check": "node scripts/check.mjs",
+    "check:dsh": "node scripts/check-dsh.mjs",
+    "release": "node scripts/release.mjs",
+    "test": "node --test scripts/test-store.mjs && node --test scripts/test-play.mjs && node scripts/test-host.mjs && node --test scripts/test-host-play.mjs && node --test scripts/test-client-view.mjs && node --test scripts/test-release.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

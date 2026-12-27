@@ -11,3 +11,6 @@ node_modules/
 coverage/
 *.tgz
 *.tmp
+
+# local verification captures (curated storefront images live in docs/screenshots)
+browser-screenshots/
